@@ -26,17 +26,59 @@ import { RecipeCategoriesModule } from './recipe-categories.module';
 import { GoalsModule } from './goals.module';
 import { MealsModule } from './meals.module';
 
+type EnvConfig = {
+  MONGODB_URI: string;
+  MONGODB_ESTORE_URI: string;
+  MONGODB_RECIPES_URI: string;
+  MONGODB_MEALS_URI: string;
+  JWT_SECRET: string;
+  JWT_EXPIRATION: string;
+  PORT?: string;
+  MAX_FILE_SIZE?: string;
+};
+
+const validateEnv = (config: Record<string, unknown>): EnvConfig => {
+  const requiredVars = [
+    'MONGODB_URI',
+    'MONGODB_ESTORE_URI',
+    'MONGODB_RECIPES_URI',
+    'MONGODB_MEALS_URI',
+    'JWT_SECRET',
+    'JWT_EXPIRATION',
+  ] as const;
+
+  for (const key of requiredVars) {
+    const value = config[key];
+    if (typeof value !== 'string' || value.trim().length === 0) {
+      throw new Error(`Missing required environment variable: ${key}`);
+    }
+  }
+
+  const maybePort = config.PORT;
+  if (maybePort !== undefined && Number.isNaN(Number(maybePort))) {
+    throw new Error('PORT must be a number');
+  }
+
+  const maybeMaxFileSize = config.MAX_FILE_SIZE;
+  if (maybeMaxFileSize !== undefined && Number.isNaN(Number(maybeMaxFileSize))) {
+    throw new Error('MAX_FILE_SIZE must be a number');
+  }
+
+  return config as EnvConfig;
+};
+
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env',
+      validate: validateEnv,
     }),
     // Default connection for 'test' database (existing functionality)
     MongooseModule.forRootAsync({
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => ({
-        uri: configService.get<string>('MONGODB_URI'),
+        uri: configService.getOrThrow<string>('MONGODB_URI'),
       }),
       inject: [ConfigService],
     }),
@@ -45,7 +87,7 @@ import { MealsModule } from './meals.module';
       connectionName: 'estore',
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => ({
-        uri: configService.get<string>('MONGODB_ESTORE_URI'),
+        uri: configService.getOrThrow<string>('MONGODB_ESTORE_URI'),
       }),
       inject: [ConfigService],
     }),
@@ -54,7 +96,7 @@ import { MealsModule } from './meals.module';
       connectionName: 'recipes',
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => ({
-        uri: configService.get<string>('MONGODB_RECIPES_URI'),
+        uri: configService.getOrThrow<string>('MONGODB_RECIPES_URI'),
       }),
       inject: [ConfigService],
     }),
@@ -63,7 +105,7 @@ import { MealsModule } from './meals.module';
       connectionName: 'meals',
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => ({
-        uri: configService.get<string>('MONGODB_MEALS_URI'),
+        uri: configService.getOrThrow<string>('MONGODB_MEALS_URI'),
       }),
       inject: [ConfigService],
     }),
@@ -86,7 +128,6 @@ import { MealsModule } from './meals.module';
     UploadsModule,
     ShoppingListModule,
     RecipeCategoriesModule,
-    GoalsModule,
     MealsModule,
   ],
   controllers: [AppController, GamesController],
@@ -94,7 +135,14 @@ import { MealsModule } from './meals.module';
     AppService,
     {
       provide: APP_PIPE,
-      useClass: ValidationPipe,
+      useValue: new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+        transformOptions: {
+          enableImplicitConversion: true,
+        },
+      }),
     },
   ],
 })

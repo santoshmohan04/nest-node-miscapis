@@ -6,6 +6,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import { ConfigService } from '@nestjs/config';
 import { Model } from 'mongoose';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
@@ -35,6 +36,7 @@ export class AuthService {
     @InjectModel(PasswordResetToken.name)
     private passwordResetTokenModel: Model<PasswordResetTokenDocument>,
     private jwtService: JwtService,
+    private readonly configService: ConfigService,
   ) {}
 
   async register(registerDto: RegisterDto): Promise<AuthResponseDto> {
@@ -234,11 +236,13 @@ export class AuthService {
       used: false,
     });
 
-    // NOTE: In production, send the token via email. Returned here for integration use.
-    return {
-      message: 'Password reset token generated successfully',
-      resetToken: token,
-    };
+    const isProduction = this.configService.get<string>('NODE_ENV') === 'production';
+    if (isProduction) {
+      return { message: 'Password reset token generated successfully' };
+    }
+
+    // In non-production environments this is returned for local/dev integration use.
+    return { message: 'Password reset token generated successfully', resetToken: token };
   }
 
   async resetPassword(token: string, newPassword: string): Promise<void> {
