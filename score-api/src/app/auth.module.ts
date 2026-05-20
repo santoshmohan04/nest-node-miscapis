@@ -19,12 +19,11 @@ import {
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: (configService: ConfigService): JwtModuleOptions => {
-        const secret = configService.get<string>('JWT_SECRET');
+        const secret = configService.getOrThrow<string>('JWT_SECRET');
         const expiresIn = configService.get<string>('JWT_EXPIRATION') || '24h';
         return {
           secret,
-          // @ts-expect-error - expiresIn accepts string values like '24h' at runtime
-          signOptions: { expiresIn },
+          signOptions: { expiresIn: expiresIn as never },
         };
       },
       inject: [ConfigService],

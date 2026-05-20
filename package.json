@@ -2,7 +2,14 @@
   "name": "@thescore/source",
   "version": "0.0.0",
   "license": "MIT",
-  "scripts": {},
+  "scripts": {
+    "start": "npx nx serve score-api",
+    "start:dev": "npx nx serve score-api --configuration=development",
+    "build": "npx nx build score-api",
+    "test": "npx nx test score-api",
+    "lint": "npx nx run-many -t lint --all",
+    "e2e": "npx nx e2e score-api-e2e"
+  },
   "private": true,
   "devDependencies": {
     "@nestjs/schematics": "^10.0.1",
