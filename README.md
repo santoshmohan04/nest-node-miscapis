@@ -1,4 +1,4 @@
-# nest-node-miscapis
+# Thescore API Workspace
 
 Nx monorepo containing the `score-api` NestJS backend and `score-api-e2e` tests.
 
@@ -53,4 +53,3 @@ npm run e2e
 - `score-api-e2e/` – e2e tests
 - `API_DOCUMENTATION.md` – API notes
 - `TRAINING_ENDPOINTS_OVERVIEW.md` – additional endpoint guidance
-
