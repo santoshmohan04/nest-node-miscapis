@@ -6,9 +6,11 @@ import {
   Delete,
   Body,
   Param,
+  Query,
 } from '@nestjs/common';
 import { EmployeeService } from '../service/employee.service';
 import { Employee } from '../schema/employee.schema';
+import { PaginationQueryDto, PaginatedResponseDto } from '../dto/pagination-query.dto';
 
 @Controller('employees')
 export class EmployeeController {
@@ -20,8 +22,8 @@ export class EmployeeController {
   }
 
   @Get()
-  findAll() {
-    return this.employeeService.findAll();
+  findAll(@Query() paginationQuery: PaginationQueryDto): Promise<PaginatedResponseDto<Employee>> {
+    return this.employeeService.findAll(paginationQuery);
   }
 
   @Get(':id')

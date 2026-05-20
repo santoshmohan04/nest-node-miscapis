@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Body, Param, Query, HttpCode, HttpStatus, NotFoundException } from '@nestjs/common';
 import { ProductService } from '../service/product.service';
 import { ProductDto, ProductsResponseDto } from '../dto/product.dto';
+import { PaginationQueryDto, PaginatedResponseDto } from '../dto/pagination-query.dto';
 
 @Controller('products')
 export class ProductController {
@@ -8,8 +9,16 @@ export class ProductController {
 
   @Get()
   @HttpCode(HttpStatus.OK)
-  async getAllProducts(): Promise<ProductsResponseDto> {
-    return this.productService.getAllProducts();
+  async getAllProducts(
+    @Query() paginationQuery: PaginationQueryDto,
+  ): Promise<PaginatedResponseDto<ProductDto>> {
+    return this.productService.getAllProducts(paginationQuery);
+  }
+
+  @Get('categorized')
+  @HttpCode(HttpStatus.OK)
+  async getProductsCategorized(): Promise<ProductsResponseDto> {
+    return this.productService.getProductsCategorized();
   }
 
   @Get('search')

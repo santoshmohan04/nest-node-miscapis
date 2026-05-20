@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Product, ProductDocument } from '../schema/product.schema';
 import { ProductDto, ProductsResponseDto } from '../dto/product.dto';
+import { PaginationQueryDto, PaginatedResponseDto } from '../dto/pagination-query.dto';
 
 @Injectable()
 export class ProductService {
@@ -10,7 +11,36 @@ export class ProductService {
     @InjectModel(Product.name, 'estore') private productModel: Model<ProductDocument>,
   ) {}
 
-  async getAllProducts(): Promise<ProductsResponseDto> {
+  async getAllProducts(paginationQuery?: PaginationQueryDto): Promise<PaginatedResponseDto<ProductDto>> {
+    const page = paginationQuery?.page ?? 1;
+    const limit = paginationQuery?.limit ?? 20;
+    const skip = (page - 1) * limit;
+
+    const [products, totalItems] = await Promise.all([
+      this.productModel.find().skip(skip).limit(limit).lean().exec(),
+      this.productModel.countDocuments().exec(),
+    ]);
+
+    const data: ProductDto[] = products.map((product) => ({
+      id: product._id.toString(),
+      name: product.name,
+      image: product.image,
+      price: product.price,
+      title: product.title,
+      category: product.category,
+    }));
+
+    const totalPages = Math.ceil(totalItems / limit);
+
+    return { data, page, totalPages, totalItems };
+  }
+
+  async createProduct(productDto: ProductDto): Promise<Product> {
+    const newProduct = new this.productModel(productDto);
+    return newProduct.save();
+  }
+
+  async getProductsCategorized(): Promise<ProductsResponseDto> {
     const allProducts = await this.productModel.find().exec();
 
     const response: ProductsResponseDto = {
@@ -53,11 +83,6 @@ export class ProductService {
     });
 
     return response;
-  }
-
-  async createProduct(productDto: ProductDto): Promise<Product> {
-    const newProduct = new this.productModel(productDto);
-    return newProduct.save();
   }
 
   async getProductById(id: string): Promise<ProductDto> {
