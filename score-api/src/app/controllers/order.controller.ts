@@ -1,17 +1,8 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Param,
-  UseGuards,
-  Request,
-  HttpCode,
-  HttpStatus,
-} from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query, UseGuards, Request, HttpCode, HttpStatus } from '@nestjs/common';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { OrderService } from '../service/order.service';
 import { CreateOrderDto, OrderResponseDto, PreviewOrderDto, OrderPreviewResponseDto } from '../dto/order.dto';
+import { PaginationQueryDto, PaginatedResponseDto } from '../dto/pagination-query.dto';
 
 @Controller('orders')
 @UseGuards(JwtAuthGuard)
@@ -37,8 +28,11 @@ export class OrderController {
 
   @Get()
   @HttpCode(HttpStatus.OK)
-  async getOrders(@Request() req): Promise<OrderResponseDto[]> {
-    return this.orderService.getOrders(req.user.userId);
+  async getOrders(
+    @Request() req,
+    @Query() paginationQuery: PaginationQueryDto,
+  ): Promise<PaginatedResponseDto<OrderResponseDto>> {
+    return this.orderService.getOrders(req.user.userId, paginationQuery);
   }
 
   @Get(':id')

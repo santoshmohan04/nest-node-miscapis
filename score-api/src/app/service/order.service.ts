@@ -4,6 +4,7 @@ import { Model, Types } from 'mongoose';
 import { Order, OrderDocument } from '../schema/order.schema';
 import { CreateOrderDto, OrderResponseDto, PreviewOrderDto, OrderPreviewResponseDto } from '../dto/order.dto';
 import { CartService } from './cart.service';
+import { PaginationQueryDto, PaginatedResponseDto } from '../dto/pagination-query.dto';
 
 @Injectable()
 export class OrderService {
@@ -35,19 +36,35 @@ export class OrderService {
     };
   }
 
-  async getOrders(userId: string): Promise<OrderResponseDto[]> {
-    const orders = await this.orderModel
-      .find({ userId: new Types.ObjectId(userId) })
-      .sort({ date: -1 })
-      .exec();
+  async getOrders(userId: string, paginationQuery?: PaginationQueryDto): Promise<PaginatedResponseDto<OrderResponseDto>> {
+    const page = paginationQuery?.page ?? 1;
+    const limit = paginationQuery?.limit ?? 20;
+    const skip = (page - 1) * limit;
 
-    return orders.map((order) => ({
+    const filter = { userId: new Types.ObjectId(userId) };
+
+    const [orders, totalItems] = await Promise.all([
+      this.orderModel
+        .find(filter)
+        .sort({ date: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean()
+        .exec(),
+      this.orderModel.countDocuments(filter).exec(),
+    ]);
+
+    const data: OrderResponseDto[] = orders.map((order) => ({
       id: order._id.toString(),
       items: order.items,
       total: order.total,
       date: order.date,
       status: order.status,
     }));
+
+    const totalPages = Math.ceil(totalItems / limit);
+
+    return { data, page, totalPages, totalItems };
   }
 
   async getOrderById(
