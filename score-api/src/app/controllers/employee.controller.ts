@@ -8,10 +8,12 @@ import {
   Param,
   Query,
 } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { EmployeeService } from '../service/employee.service';
 import { Employee } from '../schema/employee.schema';
 import { PaginationQueryDto, PaginatedResponseDto } from '../dto/pagination-query.dto';
 
+@ApiTags('Employees')
 @Controller('employees')
 export class EmployeeController {
   constructor(private readonly employeeService: EmployeeService) {}

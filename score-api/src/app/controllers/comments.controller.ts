@@ -11,12 +11,14 @@ import {
   Request,
   ValidationPipe,
 } from '@nestjs/common';
+import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { CommentsService } from '../service/comments.service';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { CreateCommentDto } from '../dto/create-comment.dto';
 import { Comment } from '../schema/comment.schema';
 import { RecipeCommentsResponseDto } from '../dto/comment-response.dto';
 
+@ApiTags('Comments')
 @Controller('')
 export class CommentsController {
   constructor(private readonly commentsService: CommentsService) {}

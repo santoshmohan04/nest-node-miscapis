@@ -7,6 +7,7 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   recipeImageStorage,
@@ -19,6 +20,7 @@ import {
 } from '../utils/file-upload.util';
 import { FileUploadResponseDto } from '../dto/file-upload-response.dto';
 
+@ApiTags('Uploads')
 @Controller('uploads')
 export class UploadsController {
   @Post('recipe-image')

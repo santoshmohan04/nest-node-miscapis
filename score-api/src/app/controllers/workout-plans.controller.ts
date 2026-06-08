@@ -1,8 +1,11 @@
 import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Request } from '@nestjs/common';
+import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { WorkoutPlansService } from '../service/workout-plans.service';
 import { CreateWorkoutPlanDto, UpdateWorkoutPlanDto } from '../dto/workout-plan.dto';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 
+@ApiTags('Workout Plans')
+@ApiBearerAuth()
 @Controller('workout-plans')
 export class WorkoutPlansController {
   constructor(private readonly workoutPlansService: WorkoutPlansService) {}

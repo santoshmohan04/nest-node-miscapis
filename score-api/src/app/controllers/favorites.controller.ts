@@ -9,11 +9,14 @@ import {
   UseGuards,
   Request,
 } from '@nestjs/common';
+import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { FavoritesService } from '../service/favorites.service';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { Favorite } from '../schema/favorite.schema';
 import { FavoriteRecipeResponseDto } from '../dto/favorite-recipe-response.dto';
 
+@ApiTags('Favorites')
+@ApiBearerAuth()
 @Controller('')
 @UseGuards(JwtAuthGuard)
 export class FavoritesController {

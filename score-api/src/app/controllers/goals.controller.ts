@@ -1,8 +1,11 @@
 import { Controller, Post, Get, Body, UseGuards, Request } from '@nestjs/common';
+import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { GoalsService } from '../service/goals.service';
 import { CreateGoalDto } from '../dto/goal.dto';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 
+@ApiTags('Goals')
+@ApiBearerAuth()
 @Controller('goals')
 export class GoalsController {
   constructor(private readonly goalsService: GoalsService) {}

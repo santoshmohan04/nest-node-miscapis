@@ -1,8 +1,10 @@
 import { Controller, HttpCode, HttpStatus, Post, Sse, } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { Observable, Subject, interval, map, takeUntil, tap } from 'rxjs';
 
 type GameScore = { data: { game: { lakers: number; denver: number } } };
 
+@ApiTags('Games')
 @Controller('games')
 export class GamesController {
     private readonly actionSubject = new Subject<boolean>();

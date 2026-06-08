@@ -9,11 +9,13 @@ import {
   HttpStatus,
   ValidationPipe,
 } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { RecipeCategoriesService } from '../service/recipe-categories.service';
 import { CreateRecipeCategoryDto } from '../dto/create-recipe-category.dto';
 import { RecipeCategory } from '../schema/recipe-category.schema';
 import { RecipeCategoryResponseDto } from '../dto/recipe-category-response.dto';
 
+@ApiTags('Recipe Categories')
 @Controller('recipe-categories')
 export class RecipeCategoriesController {
   constructor(private readonly recipeCategoriesService: RecipeCategoriesService) {}

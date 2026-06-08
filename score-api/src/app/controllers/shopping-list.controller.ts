@@ -12,6 +12,7 @@ import {
   Request,
   ValidationPipe,
 } from '@nestjs/common';
+import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ShoppingListService } from '../service/shopping-list.service';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { CreateShoppingListDto } from '../dto/create-shopping-list.dto';
@@ -19,6 +20,8 @@ import { UpdateShoppingListDto } from '../dto/update-shopping-list.dto';
 import { ShoppingList } from '../schema/shopping-list.schema';
 import { ShoppingListResponseDto } from '../dto/shopping-list-response.dto';
 
+@ApiTags('Shopping List')
+@ApiBearerAuth()
 @Controller('shopping-list')
 @UseGuards(JwtAuthGuard)
 export class ShoppingListController {
