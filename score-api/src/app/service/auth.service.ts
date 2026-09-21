@@ -60,7 +60,16 @@ export class AuthService {
       lastName,
     });
 
-    await user.save();
+    try {
+      await user.save();
+    } catch (err) {
+      // Guard against a race between the existence check above and the insert
+      // (e.g. duplicate-submit from the client) hitting the unique email index.
+      if (err?.code === 11000) {
+        throw new ConflictException('User with this email already exists');
+      }
+      throw err;
+    }
 
     // Generate JWT
     const payload = { sub: user._id, email: user.email };
