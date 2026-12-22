@@ -1,4 +1,4 @@
-import { IsEmail, IsNotEmpty, IsString, MinLength, IsOptional } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsString, MinLength, IsOptional, ValidateIf } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class RegisterDto {
@@ -88,11 +88,31 @@ export class AuthResponseDto {
   })
   access_token: string;
 
+  @ApiProperty({ description: 'Refresh token; rotate it after each use' })
+  refreshToken: string;
+
+  @ApiProperty({ description: 'Snake-case alias for refreshToken' })
+  refresh_token: string;
+
   @ApiProperty({
     description: 'Authenticated user information',
     type: UserResponseDto,
   })
   user: UserResponseDto;
+}
+
+export class RefreshTokenDto {
+  @ApiProperty({ required: false })
+  @ValidateIf((dto: RefreshTokenDto) => dto.refresh_token === undefined)
+  @IsString()
+  @IsNotEmpty()
+  refreshToken?: string;
+
+  @ApiProperty({ required: false })
+  @ValidateIf((dto: RefreshTokenDto) => dto.refreshToken === undefined)
+  @IsString()
+  @IsNotEmpty()
+  refresh_token?: string;
 }
 
 export class ChangePasswordDto {

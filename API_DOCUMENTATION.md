@@ -45,6 +45,7 @@ The Score API is a comprehensive backend service built with NestJS that provides
 - E-commerce features (Products, Cart, Orders, Addresses)
 - Public home dashboard and authenticated notes/folders
 - User-scoped notes, checklists, and note folders
+- User-scoped projects, tasks and bookmarks
 - Meal catalog
 - Recipe Management System (Recipes, Favorites, Ratings, Comments, Image Uploads, Shopping Lists, Categories)
 
@@ -60,7 +61,7 @@ The Score API is a comprehensive backend service built with NestJS that provides
 ### Database
 - **MongoDB** with Mongoose (v8+)
 - **Multiple Database Connections:**
-  - default connection – auth, employees, exercises, goals, workout plans, threads, messages, notes, folders; bot is stateless
+  - default connection – auth, employees, exercises, goals, workout plans, threads, messages, notes, folders, projects, tasks and bookmarks; bot intent detection is stateless
   - `estore` database – e-commerce features (products, cart, orders, addresses)
   - `recipes` database – recipes, categories, favorites, ratings, comments and shopping lists
   - `meals` database – meal catalog
@@ -101,6 +102,7 @@ The API uses **JWT (JSON Web Token)** based authentication with a bearer token s
 3. **Use token** in subsequent requests via `Authorization: Bearer <token>` header
 4. **Token validation** happens automatically for protected routes
 5. **Logout** invalidates the token by adding it to a database blacklist → `POST /api/auth/logout`
+6. **Refresh** an expiring access token with `POST /api/auth/refresh-token` using the refresh token from login/register. Refresh tokens are rotated once, expire after 7 days, and are revoked on logout or password changes.
 
 #### JWT Configuration:
 - **Secret Key:** Read from the `JWT_SECRET` environment variable in `.env`
@@ -115,6 +117,62 @@ The API uses **JWT (JSON Web Token)** based authentication with a bearer token s
 
 `GET /api` returns `200` with `{ "message": "Hello API" }`. The root `/`
 serves a small HTML landing page; Swagger is at `/docs`.
+
+### Projects, tasks and bookmarks
+
+All endpoints below require `Authorization: Bearer <access_token>` and are scoped to the authenticated user.
+
+| Method | Route | Behavior |
+| --- | --- | --- |
+| GET/POST | `/api/projects` | List/create projects; `name` (or `title`) is required to create |
+| GET/PUT/PATCH/DELETE | `/api/projects/:id` | Read/update/delete a project; deletion also removes its tasks |
+| GET/POST | `/api/projects/:id/tasks` | List/create tasks in that project |
+| GET/PUT/PATCH/DELETE | `/api/projects/:id/tasks/:taskId` | Read/update/delete a task in that project |
+| GET/POST | `/api/tasks` | List all tasks (optional `?projectId=...`), or create with `projectId` and `title` (or `name`) |
+| GET/PUT/PATCH/DELETE | `/api/tasks/:id` | Read/update/delete an owned task |
+| GET/POST | `/api/bookmarks` | List/create bookmarks; `url` is required to create |
+| GET/PUT/PATCH/DELETE | `/api/bookmarks/:id` | Read/update/delete an owned bookmark |
+
+Resources return `id` and timestamps, not MongoDB's `_id` or `userId`. Optional project fields: `description`, `status`, `priority`, `color`, `icon`, `startDate`, `endDate`, `dueDate`, `archived`, `favorite`. Optional task fields: `description`, `status`, `priority`, `dueDate`, `assignedTo`, `assignee`, `assigneeId`, `completed`, `tags`. Optional bookmark fields: `title`, `name`, `description`, `category`, `folder`, `folderId`, `icon`, `favicon`, `favorite`, `tags`. A supplied `id` is accepted on creation. Deleting returns `{ "message": "..." }`.
+
+### Users and refresh tokens
+
+| Method | Route | Behavior |
+| --- | --- | --- |
+| POST | `/api/auth/refresh-token` | Public; send `{ "refreshToken": "..." }` (or `refresh_token`). Returns `access_token`, `refreshToken`, `refresh_token` and `user`. Old refresh tokens cannot be reused. |
+| GET | `/api/users` | Authenticated; returns an array of public user fields |
+| GET | `/api/users/paged` | Authenticated; accepts `page` and `limit` and returns `{ data, page, totalPages, totalItems }` |
+| GET | `/api/users/:id` | Authenticated; returns `id`, `email`, `firstName`, `lastName`, `isActive` |
+| DELETE | `/api/users/:id` | Authenticated; users can delete only their own account |
+
+Register and login return both `refreshToken` and `refresh_token` in addition to the existing `access_token`. Passwords and FCM tokens are never included in directory responses.
+
+### Chat and assistant
+
+| Method | Route | Behavior |
+| --- | --- | --- |
+| POST | `/api/threads` | Create a thread with optional `title` (default `New chat`) |
+| POST | `/api/messages` | Save a user message; send `threadId` and `content` (`text` or `message` also accepted). If `threadId` is omitted a thread is created. |
+| POST | `/api/messages/:threadId` | Save a user message in the specified thread |
+| GET | `/api/threads` | List owned threads |
+| GET | `/api/threads/:id` | Get an owned thread |
+| GET | `/api/messages/:threadId` | List an owned thread's messages chronologically |
+| POST | `/api/chat/assistant` | Send `message`, `text` or `content` plus optional `threadId`; creates a thread if omitted, saves both messages, and returns `threadId`, `message`, `reply`, `response`, `intent`, `data`, `userMessage`, `botMessage` |
+| WebSocket | `/api/chat` or `/api/chat/assistant` | Send JSON `{ "event": "message", "message": "...", "threadId": "..." }`; authenticate with a bearer header or `?token=<access_token>`. Replies are JSON with `event: "message"` and the same assistant fields. |
+
+`POST /api/bot/intent` remains available for stateless intent detection. Other users' threads and messages return `404`.
+
+### Commerce additions
+
+| Method | Route | Behavior |
+| --- | --- | --- |
+| PUT | `/api/products/:id` | Public, like existing product mutations; accepts the full product fields and returns the updated product |
+| DELETE | `/api/products/:id` | Public; returns `{ "message": "Product deleted successfully" }` |
+| PUT | `/api/orders/:id/status` | Authenticated; send `{ "status": "pending" }` with `pending`, `confirmed`, `shipped`, `delivered` or `cancelled` |
+| GET | `/api/orders/:orderId/invoice` | Authenticated; an invoice derived from the owned order |
+| GET | `/api/invoices/:id` | Authenticated; `id` is the order ID and returns the same invoice |
+
+An invoice returns `{ id, orderId, invoiceNumber, items, total, date, status }`; `id` and `invoiceNumber` are the order ID. Unknown or other users' orders/invoices return `404`.
 
 ### 🔐 Authentication & User Management
 

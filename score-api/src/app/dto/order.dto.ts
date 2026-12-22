@@ -1,6 +1,15 @@
-import { IsArray, IsNotEmpty, IsNumber, IsString, Min, ValidateNested } from 'class-validator';
+import { IsArray, IsIn, IsNotEmpty, IsNumber, IsString, Min, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
+
+export const ORDER_STATUSES = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'] as const;
+
+export class UpdateOrderStatusDto {
+  @ApiProperty({ enum: ORDER_STATUSES })
+  @IsString()
+  @IsIn(ORDER_STATUSES)
+  status: string;
+}
 
 export class OrderItemDto {
   @ApiProperty({

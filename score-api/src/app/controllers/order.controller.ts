@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Query, UseGuards, Request, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Put, Body, Param, Query, UseGuards, Request, HttpCode, HttpStatus } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
@@ -9,7 +9,7 @@ import {
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { OrderService } from '../service/order.service';
-import { CreateOrderDto, OrderResponseDto, PreviewOrderDto, OrderPreviewResponseDto } from '../dto/order.dto';
+import { CreateOrderDto, OrderResponseDto, PreviewOrderDto, OrderPreviewResponseDto, UpdateOrderStatusDto } from '../dto/order.dto';
 import { PaginationQueryDto, PaginatedResponseDto } from '../dto/pagination-query.dto';
 
 @ApiTags('Orders')
@@ -124,5 +124,33 @@ export class OrderController {
     @Param('id') id: string,
   ): Promise<OrderResponseDto> {
     return this.orderService.getOrderById(req.user.userId, id);
+  }
+
+  @Put(':id/status')
+  @ApiOperation({ summary: 'Update the status of an order' })
+  @ApiBody({ type: UpdateOrderStatusDto })
+  @ApiResponse({ status: 200, type: OrderResponseDto })
+  updateStatus(@Request() req, @Param('id') id: string, @Body() dto: UpdateOrderStatusDto) {
+    return this.orderService.updateStatus(req.user.userId, id, dto.status);
+  }
+
+  @Get(':orderId/invoice')
+  @ApiOperation({ summary: 'Get an invoice for an order' })
+  getInvoice(@Request() req, @Param('orderId') orderId: string) {
+    return this.orderService.getInvoice(req.user.userId, orderId);
+  }
+}
+
+@ApiTags('Invoices')
+@ApiBearerAuth()
+@Controller('invoices')
+@UseGuards(JwtAuthGuard)
+export class InvoicesController {
+  constructor(private readonly orderService: OrderService) {}
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get an invoice by order ID' })
+  getInvoice(@Request() req, @Param('id') id: string) {
+    return this.orderService.getInvoice(req.user.userId, id);
   }
 }

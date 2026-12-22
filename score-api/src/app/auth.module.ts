@@ -12,6 +12,7 @@ import {
   PasswordResetToken,
   PasswordResetTokenSchema,
 } from './schema/password-reset-token.schema';
+import { RefreshToken, RefreshTokenSchema } from './schema/refresh-token.schema';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import {
       { name: User.name, schema: UserSchema },
       { name: TokenBlacklist.name, schema: TokenBlacklistSchema },
       { name: PasswordResetToken.name, schema: PasswordResetTokenSchema },
+      { name: RefreshToken.name, schema: RefreshTokenSchema },
     ]),
   ],
   controllers: [AuthController, ProfileController, UsersController],

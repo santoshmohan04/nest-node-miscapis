@@ -4,13 +4,15 @@ import {
   ConflictException,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ConfigService } from '@nestjs/config';
-import { Model } from 'mongoose';
+import { Model, isValidObjectId } from 'mongoose';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
-import { v4 as uuidv4 } from 'uuid';
+import { createHash, randomUUID } from 'crypto';
+import { RefreshToken, RefreshTokenDocument } from '../schema/refresh-token.schema';
 import { User, UserDocument } from '../schema/user.schema';
 import { TokenBlacklist, TokenBlacklistDocument } from '../schema/token-blacklist.schema';
 import {
@@ -24,6 +26,7 @@ import {
   UpdateProfileDto,
   ChangeProfilePasswordDto,
 } from '../dto/auth.dto';
+import { PaginationQueryDto } from '../dto/pagination-query.dto';
 
 const PASSWORD_RESET_TOKEN_EXPIRY_MS = 60 * 60 * 1000; // 1 hour
 
@@ -35,6 +38,7 @@ export class AuthService {
     private tokenBlacklistModel: Model<TokenBlacklistDocument>,
     @InjectModel(PasswordResetToken.name)
     private passwordResetTokenModel: Model<PasswordResetTokenDocument>,
+    @InjectModel(RefreshToken.name) private refreshTokenModel: Model<RefreshTokenDocument>,
     private jwtService: JwtService,
     private readonly configService: ConfigService,
   ) {}
@@ -71,19 +75,7 @@ export class AuthService {
       throw err;
     }
 
-    // Generate JWT
-    const payload = { sub: user._id, email: user.email };
-    const access_token = this.jwtService.sign(payload);
-
-    return {
-      access_token,
-      user: {
-        id: user._id.toString(),
-        email: user.email,
-        firstName: user.firstName,
-        lastName: user.lastName,
-      },
-    };
+    return this.issueTokens(user);
   }
 
   async login(loginDto: LoginDto): Promise<AuthResponseDto> {
@@ -101,19 +93,74 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    // Generate JWT
-    const payload = { sub: user._id, email: user.email };
-    const access_token = this.jwtService.sign(payload);
+    return this.issueTokens(user);
+  }
 
-    return {
-      access_token,
-      user: {
-        id: user._id.toString(),
-        email: user.email,
-        firstName: user.firstName,
-        lastName: user.lastName,
-      },
-    };
+  private async issueTokens(user: UserDocument, sessionId: string = randomUUID()): Promise<AuthResponseDto> {
+    const userId = user._id.toString();
+    const access_token = this.jwtService.sign({ sub: userId, email: user.email, sessionId, jti: randomUUID() });
+    const refreshToken = this.jwtService.sign({ sub: userId, type: 'refresh', sessionId, jti: randomUUID() }, { expiresIn: 7 * 24 * 60 * 60 });
+    const payload = this.jwtService.decode(refreshToken) as { exp: number };
+    await this.refreshTokenModel.create({ tokenHash: this.hashToken(refreshToken), userId, sessionId, expiresAt: new Date(payload.exp * 1000) });
+    return { access_token, refreshToken, refresh_token: refreshToken, user: { id: userId, email: user.email, firstName: user.firstName, lastName: user.lastName } };
+  }
+
+  async refreshToken(token: string): Promise<AuthResponseDto> {
+    if (!token) throw new UnauthorizedException('Invalid refresh token');
+    let payload: { sub: string; type: string; sessionId: string; jti: string };
+    try {
+      payload = this.jwtService.verify(token);
+    } catch {
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
+    if (payload.type !== 'refresh' || !payload.sub || !payload.sessionId || !payload.jti || !isValidObjectId(payload.sub)) throw new UnauthorizedException('Invalid refresh token');
+    const stored = await this.refreshTokenModel.findOneAndDelete({ tokenHash: this.hashToken(token), userId: payload.sub, sessionId: payload.sessionId, expiresAt: { $gt: new Date() } }).exec();
+    if (!stored) throw new UnauthorizedException('Invalid or expired refresh token');
+    const user = await this.userModel.findById(payload.sub).exec();
+    if (!user || user.isActive === false) throw new UnauthorizedException('Invalid refresh token');
+    return this.issueTokens(user, payload.sessionId);
+  }
+
+  async logoutSession(sessionId?: string): Promise<void> {
+    if (sessionId) await this.refreshTokenModel.deleteMany({ sessionId }).exec();
+  }
+
+  private hashToken(token: string): string {
+    return createHash('sha256').update(token).digest('hex');
+  }
+
+  async listUsers(pagination?: PaginationQueryDto) {
+    const page = pagination?.page ?? 1;
+    const limit = pagination?.limit ?? 20;
+    const [users, totalItems] = await Promise.all([
+      this.userModel.find().select('-password -fcmToken').skip((page - 1) * limit).limit(limit).exec(),
+      this.userModel.countDocuments().exec(),
+    ]);
+    return { data: users.map((user) => this.publicUser(user)), page, totalPages: Math.ceil(totalItems / limit), totalItems };
+  }
+
+  async getUsers() {
+    const users = await this.userModel.find().select('-password -fcmToken').exec();
+    return users.map((user) => this.publicUser(user));
+  }
+
+  async getUser(id: string) {
+    if (!isValidObjectId(id)) throw new NotFoundException('User not found');
+    const user = await this.userModel.findById(id).select('-password -fcmToken').exec();
+    if (!user) throw new NotFoundException('User not found');
+    return this.publicUser(user);
+  }
+
+  async deleteUser(userId: string, id: string) {
+    if (userId !== id) throw new ForbiddenException('You can only delete your own account');
+    if (!isValidObjectId(id)) throw new NotFoundException('User not found');
+    const result = await this.userModel.deleteOne({ _id: id }).exec();
+    if (!result.deletedCount) throw new NotFoundException('User not found');
+    await this.refreshTokenModel.deleteMany({ userId: id }).exec();
+  }
+
+  private publicUser(user: UserDocument) {
+    return { id: user._id.toString(), email: user.email, firstName: user.firstName, lastName: user.lastName, isActive: user.isActive };
   }
 
   async updateFcmToken(userId: string, fcmToken: string): Promise<void> {
@@ -190,6 +237,7 @@ export class AuthService {
     const saltRounds = 10;
     const hashedPassword = await bcrypt.hash(changePasswordDto.newPassword, saltRounds);
     await this.userModel.findByIdAndUpdate(userId, { password: hashedPassword }).exec();
+    await this.refreshTokenModel.deleteMany({ userId }).exec();
   }
 
   async blacklistToken(token: string): Promise<void> {
@@ -220,6 +268,7 @@ export class AuthService {
 
     // Update user's password
     await this.userModel.findByIdAndUpdate(userId, { password: hashedPassword });
+    await this.refreshTokenModel.deleteMany({ userId }).exec();
   }
 
   async forgotPassword(email: string): Promise<{ message: string; resetToken?: string }> {
@@ -235,7 +284,7 @@ export class AuthService {
       { used: true },
     );
 
-    const token = uuidv4();
+    const token = randomUUID();
     const expiresAt = new Date(Date.now() + PASSWORD_RESET_TOKEN_EXPIRY_MS); // 1 hour
 
     await this.passwordResetTokenModel.create({
@@ -272,5 +321,6 @@ export class AuthService {
 
     await this.userModel.findByIdAndUpdate(resetToken.userId, { password: hashedPassword });
     await this.passwordResetTokenModel.findByIdAndUpdate(resetToken._id, { used: true });
+    await this.refreshTokenModel.deleteMany({ userId: resetToken.userId.toString() }).exec();
   }
 }

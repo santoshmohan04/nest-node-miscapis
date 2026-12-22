@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, isValidObjectId } from 'mongoose';
 import { Thread, ThreadDocument } from '../schema/thread.schema';
 
 @Injectable()
@@ -23,6 +23,13 @@ export class ThreadsService {
       lastMessageAt: new Date(),
     });
     return thread.save();
+  }
+
+  async owned(userId: string, threadId: string): Promise<ThreadDocument> {
+    if (!isValidObjectId(threadId)) throw new NotFoundException('Thread not found');
+    const thread = await this.threadModel.findOne({ _id: threadId, userId, isActive: true }).exec();
+    if (!thread) throw new NotFoundException('Thread not found');
+    return thread;
   }
 
   async updateLastMessage(threadId: string): Promise<void> {

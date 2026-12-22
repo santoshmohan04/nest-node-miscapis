@@ -1,8 +1,21 @@
 import { Injectable } from '@nestjs/common';
 import { BotResponseDto } from '../dto/bot.dto';
+import { ThreadsService } from './threads.service';
+import { MessagesService } from './messages.service';
 
 @Injectable()
 export class BotService {
+  constructor(private readonly threads?: ThreadsService, private readonly messages?: MessagesService) {}
+
+  async assistant(userId: string, text: string, threadId?: string) {
+    let thread = threadId ? await this.threads.owned(userId, threadId) : await this.threads.create(userId, text.slice(0, 80));
+    const id = thread._id.toString();
+    const userMessage = await this.messages.create(id, userId, text, 'user');
+    const intent = this.detectIntent(text);
+    const botMessage = await this.messages.create(id, userId, intent.response, 'bot', { intent: intent.intent, data: intent.data });
+    return { ...intent, threadId: id, message: intent.response, reply: intent.response, userMessage, botMessage };
+  }
+
   detectIntent(text: string): BotResponseDto {
     const lowerText = text.toLowerCase();
 

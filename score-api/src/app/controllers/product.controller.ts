@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Query, HttpCode, HttpStatus, NotFoundException } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, HttpCode, HttpStatus } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
@@ -8,7 +8,7 @@ import {
   ApiQuery,
 } from '@nestjs/swagger';
 import { ProductService } from '../service/product.service';
-import { ProductDto, ProductsResponseDto } from '../dto/product.dto';
+import { ProductDto, ProductsResponseDto, UpdateProductDto } from '../dto/product.dto';
 import { PaginationQueryDto, PaginatedResponseDto } from '../dto/pagination-query.dto';
 
 @ApiTags('Products')
@@ -146,11 +146,7 @@ export class ProductController {
   @Get(':id')
   @HttpCode(HttpStatus.OK)
   async getProductById(@Param('id') id: string): Promise<ProductDto> {
-    try {
-      return await this.productService.getProductById(id);
-    } catch (error) {
-      throw new NotFoundException('Product not found');
-    }
+    return this.productService.getProductById(id);
   }
 
   @ApiOperation({ summary: 'Create a new product' })
@@ -173,5 +169,23 @@ export class ProductController {
   @HttpCode(HttpStatus.CREATED)
   async createProduct(@Body() productDto: ProductDto): Promise<ProductDto> {
     return this.productService.createProduct(productDto);
+  }
+
+  @Put(':id')
+  @ApiOperation({ summary: 'Update a product' })
+  @ApiBody({ type: UpdateProductDto })
+  @ApiResponse({ status: 200, type: ProductDto })
+  @ApiResponse({ status: 404, description: 'Product not found' })
+  updateProduct(@Param('id') id: string, @Body() dto: UpdateProductDto) {
+    return this.productService.updateProduct(id, dto);
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Delete a product' })
+  @ApiResponse({ status: 200, description: 'Product deleted' })
+  @ApiResponse({ status: 404, description: 'Product not found' })
+  async deleteProduct(@Param('id') id: string) {
+    await this.productService.deleteProduct(id);
+    return { message: 'Product deleted successfully' };
   }
 }

@@ -7,6 +7,10 @@ import {
   Patch,
   Get,
   Put,
+  Param,
+  Query,
+  Delete,
+  HttpCode,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -26,7 +30,9 @@ import {
   ResetPasswordDto,
   AuthResponseDto,
   UserResponseDto,
+  RefreshTokenDto,
 } from '../dto/auth.dto';
+import { PaginationQueryDto } from '../dto/pagination-query.dto';
 import { FcmTokenDto } from '../dto/bot.dto';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 
@@ -79,6 +85,16 @@ export class AuthController {
     return this.authService.login(loginDto);
   }
 
+  @Post('refresh-token')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Rotate a refresh token and issue a new access token' })
+  @ApiBody({ type: RefreshTokenDto })
+  @ApiResponse({ status: 200, type: AuthResponseDto })
+  @ApiResponse({ status: 401, description: 'Invalid or expired refresh token' })
+  refreshToken(@Body() dto: RefreshTokenDto) {
+    return this.authService.refreshToken(dto.refreshToken || dto.refresh_token);
+  }
+
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get current logged-in user information' })
   @ApiResponse({
@@ -116,6 +132,7 @@ export class AuthController {
     if (token) {
       await this.authService.blacklistToken(token);
     }
+    await this.authService.logoutSession(req.user.sessionId);
 
     return { message: 'Logged out successfully' };
   }
@@ -238,6 +255,33 @@ export class ProfileController {
 @Controller('users')
 export class UsersController {
   constructor(private readonly authService: AuthService) {}
+
+  @Get()
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'List users' })
+  list() { return this.authService.getUsers(); }
+
+  @Get('paged')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'List users with pagination' })
+  paged(@Query() query: PaginationQueryDto) { return this.authService.listUsers(query); }
+
+  @Get(':id')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Get a user by ID' })
+  get(@Param('id') id: string) { return this.authService.getUser(id); }
+
+  @Delete(':id')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Delete your own account' })
+  async delete(@Request() req, @Param('id') id: string) {
+    await this.authService.deleteUser(req.user.userId, id);
+    return { message: 'User deleted successfully' };
+  }
 
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update FCM token for push notifications' })

@@ -8,6 +8,8 @@ import { Request } from 'express';
 type JwtPayload = {
   sub: string;
   email: string;
+  type?: string;
+  sessionId?: string;
 };
 
 @Injectable()
@@ -26,6 +28,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(req: Request, payload: JwtPayload) {
+    if (payload.type === 'refresh') throw new UnauthorizedException('Invalid access token');
     // Extract token from Authorization header
     const token = req.headers.authorization?.replace('Bearer ', '');
 
@@ -37,6 +40,6 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       }
     }
 
-    return { userId: payload.sub, email: payload.email };
+    return { userId: payload.sub, email: payload.email, sessionId: payload.sessionId };
   }
 }
