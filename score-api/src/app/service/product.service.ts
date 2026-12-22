@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, isValidObjectId } from 'mongoose';
 import { Product, ProductDocument } from '../schema/product.schema';
 import { ProductDto, ProductsResponseDto } from '../dto/product.dto';
 import { PaginationQueryDto, PaginatedResponseDto } from '../dto/pagination-query.dto';
@@ -50,9 +50,11 @@ export class ProductService {
     return { data, page, totalPages, totalItems };
   }
 
-  async createProduct(productDto: ProductDto): Promise<Product> {
-    const newProduct = new this.productModel(productDto);
-    return newProduct.save();
+  async createProduct(productDto: ProductDto): Promise<ProductDto> {
+    const { id, ...fields } = productDto;
+    const newProduct = new this.productModel(fields);
+    const saved = await newProduct.save();
+    return this.getProductById(saved._id.toString());
   }
 
   async getProductsCategorized(): Promise<ProductsResponseDto> {
@@ -101,10 +103,12 @@ export class ProductService {
   }
 
   async getProductById(id: string): Promise<ProductDto> {
+    if (!isValidObjectId(id)) throw new NotFoundException('Product not found');
     const product = await this.productModel.findById(id).exec();
     if (!product) {
-      throw new Error('Product not found');
+      throw new NotFoundException('Product not found');
     }
+
     return {
       id: product._id.toString(),
       name: product.name,
@@ -113,6 +117,20 @@ export class ProductService {
       title: product.title,
       category: product.category,
     };
+  }
+
+  async updateProduct(id: string, dto: ProductDto): Promise<ProductDto> {
+    if (!isValidObjectId(id)) throw new NotFoundException('Product not found');
+    const { id: ignored, ...fields } = dto;
+    const product = await this.productModel.findByIdAndUpdate(id, { $set: fields }, { new: true, runValidators: true }).exec();
+    if (!product) throw new NotFoundException('Product not found');
+    return this.getProductById(id);
+  }
+
+  async deleteProduct(id: string): Promise<void> {
+    if (!isValidObjectId(id)) throw new NotFoundException('Product not found');
+    const result = await this.productModel.deleteOne({ _id: id }).exec();
+    if (!result.deletedCount) throw new NotFoundException('Product not found');
   }
 
   async getProductsByCategory(category: string): Promise<ProductDto[]> {

@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
-import { OrderController } from './controllers/order.controller';
+import { InvoicesController, OrderController } from './controllers/order.controller';
 import { OrderService } from './service/order.service';
 import { Order, OrderSchema } from './schema/order.schema';
 import { CartModule } from './cart.module';
@@ -15,7 +15,7 @@ import { AuthModule } from './auth.module';
     CartModule,
     AuthModule,
   ],
-  controllers: [OrderController],
+  controllers: [OrderController, InvoicesController],
   providers: [OrderService],
   exports: [OrderService],
 })
