@@ -11,6 +11,21 @@ export class ProductService {
     @InjectModel(Product.name, 'estore') private productModel: Model<ProductDocument>,
   ) {}
 
+  async getHomeProducts(): Promise<(Pick<ProductDto, 'name' | 'title' | 'category'> & { id: string })[]> {
+    const products = await this.productModel
+      .find()
+      .select({ name: 1, title: 1, category: 1 })
+      .lean()
+      .exec();
+
+    return products.map((product) => ({
+      id: product._id.toString(),
+      name: product.name,
+      title: product.title,
+      category: product.category,
+    }));
+  }
+
   async getAllProducts(paginationQuery?: PaginationQueryDto): Promise<PaginatedResponseDto<ProductDto>> {
     const page = paginationQuery?.page ?? 1;
     const limit = paginationQuery?.limit ?? 20;

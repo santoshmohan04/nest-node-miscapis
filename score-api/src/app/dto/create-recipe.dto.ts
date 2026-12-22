@@ -3,17 +3,16 @@ import {
   IsNotEmpty,
   IsNumber,
   IsEnum,
-  IsArray,
-  ArrayMinSize,
   Min,
   IsUrl,
   IsOptional,
-  ValidateNested,
+  Validate,
 } from 'class-validator';
-import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import { Difficulty } from '../schema/recipe.schema';
 import { IngredientDto } from './ingredient.dto';
+import { RecipeIngredientsConstraint, RecipeInstructionsConstraint } from './recipe-input-validation';
 
 export class CreateRecipeDto {
   @ApiProperty({
@@ -27,10 +26,11 @@ export class CreateRecipeDto {
   @ApiProperty({
     description: 'Recipe description',
     example: 'Delicious homemade chocolate chip cookies',
+    required: false,
   })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  description: string;
+  description?: string;
 
   @ApiProperty({
     description: 'Recipe image URL',
@@ -45,61 +45,72 @@ export class CreateRecipeDto {
     description: 'Cooking time in minutes',
     example: 30,
     minimum: 1,
+    required: false,
   })
+  @IsOptional()
   @IsNumber()
   @Min(1)
-  cookingTime: number;
+  cookingTime?: number;
 
   @ApiProperty({
     description: 'Number of servings',
     example: 4,
     minimum: 1,
+    required: false,
   })
+  @IsOptional()
   @IsNumber()
   @Min(1)
-  servings: number;
+  servings?: number;
 
   @ApiProperty({
     description: 'Difficulty level',
     example: 'medium',
     enum: ['easy', 'medium', 'hard'],
+    required: false,
   })
+  @IsOptional()
   @IsEnum(Difficulty)
-  difficulty: Difficulty;
+  difficulty?: Difficulty;
 
   @ApiProperty({
     description: 'List of ingredients',
-    type: [IngredientDto],
+    type: 'array',
+    items: { oneOf: [{ type: 'string' }, { $ref: '#/components/schemas/IngredientDto' }] },
+    required: false,
   })
-  @IsArray()
-  @ArrayMinSize(1)
-  @ValidateNested({ each: true })
-  @Type(() => IngredientDto)
-  ingredients: IngredientDto[];
+  @IsOptional()
+  @Validate(RecipeIngredientsConstraint)
+  @Type(() => Object)
+  ingredients?: (string | IngredientDto)[];
 
   @ApiProperty({
     description: 'Step-by-step cooking instructions',
     example: ['Preheat oven to 350°F', 'Mix ingredients', 'Bake for 12 minutes'],
-    type: [String],
+    oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
+    required: false,
   })
-  @IsArray()
-  @ArrayMinSize(1)
-  @IsString({ each: true })
-  instructions: string[];
+  @IsOptional()
+  @Validate(RecipeInstructionsConstraint)
+  instructions?: string | string[];
 
   @ApiProperty({
     description: 'Author/User ID',
     example: '507f1f77bcf86cd799439011',
+    required: false,
   })
+  @IsOptional()
   @IsString()
   @IsNotEmpty()
-  authorId: string;
+  authorId?: string;
 
   @ApiProperty({
     description: 'Recipe category',
     example: 'desserts',
+    required: false,
   })
+  @IsOptional()
   @IsString()
   @IsNotEmpty()
-  category: string;
+  category?: string;
 }

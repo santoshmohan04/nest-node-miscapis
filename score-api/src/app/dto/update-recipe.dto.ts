@@ -3,16 +3,15 @@ import {
   IsNotEmpty,
   IsNumber,
   IsEnum,
-  IsArray,
-  ArrayMinSize,
   Min,
   IsUrl,
   IsOptional,
-  ValidateNested,
+  Validate,
 } from 'class-validator';
-import { Type } from 'class-transformer';
 import { Difficulty } from '../schema/recipe.schema';
+import { Type } from 'class-transformer';
 import { IngredientDto } from './ingredient.dto';
+import { RecipeIngredientsConstraint, RecipeInstructionsConstraint } from './recipe-input-validation';
 
 export class UpdateRecipeDto {
   @IsOptional()
@@ -22,7 +21,6 @@ export class UpdateRecipeDto {
 
   @IsOptional()
   @IsString()
-  @IsNotEmpty()
   description?: string;
 
   @IsOptional()
@@ -44,17 +42,13 @@ export class UpdateRecipeDto {
   difficulty?: Difficulty;
 
   @IsOptional()
-  @IsArray()
-  @ArrayMinSize(1)
-  @ValidateNested({ each: true })
-  @Type(() => IngredientDto)
-  ingredients?: IngredientDto[];
+  @Validate(RecipeIngredientsConstraint)
+  @Type(() => Object)
+  ingredients?: (string | IngredientDto)[];
 
   @IsOptional()
-  @IsArray()
-  @ArrayMinSize(1)
-  @IsString({ each: true })
-  instructions?: string[];
+  @Validate(RecipeInstructionsConstraint)
+  instructions?: string | string[];
 
   @IsOptional()
   @IsString()

@@ -1,6 +1,9 @@
 # GitHub Copilot Prompts for Angular Frontend Integration
 
-Use these prompts in your Angular project to generate code for integrating with the NestJS backend APIs.
+Use these prompts in your Angular project to generate integration code. They
+are suggestions, not a record of implemented backend features. The API base
+URL is `http://localhost:3000/api`; use `environment.apiUrl` for that full base.
+See [API_DOCUMENTATION.md](API_DOCUMENTATION.md) for the canonical contracts.
 
 ---
 
@@ -13,9 +16,9 @@ Use HttpClient to call these endpoints:
 - POST /auth/login with { email, password }
 - POST /auth/register with { email, password, firstName, lastName }
 - POST /auth/logout with Authorization header
-- GET /auth/me with Authorization header
+- GET /auth/me with Authorization header; response is `{ user: { userId, email, firstName, lastName } }`
 
-Store the JWT token in sessionStorage and include it in protected requests. 
+Store the JWT token in sessionStorage and include it in protected requests.
 Use environment.apiUrl as base URL. Include proper TypeScript interfaces for requests and responses.
 Add error handling with RxJS catchError.
 ```
@@ -30,7 +33,7 @@ to the Authorization header. Handle 401 errors by redirecting to login page and 
 ### Prompt 3: Update Auth Guard
 ```
 Update the Angular auth guard to check if a valid JWT token exists in sessionStorage. 
-If not authenticated, redirect to /login. Optionally call the /auth/me endpoint to verify 
+If not authenticated, redirect to /login. Optionally call the /auth/me endpoint to verify
 the token is still valid. Use CanActivate interface and return Observable<boolean>.
 ```
 
@@ -41,12 +44,12 @@ the token is still valid. Use CanActivate interface and return Observable<boolea
 ### Prompt 4: Create Training Service
 ```
 Create an Angular service for exercise management with these methods:
-- getAvailableExercises(): Observable<Exercise[]> - GET /exercises/available (no auth needed)
+- getAvailableExercises(): Observable<Exercise[]> - GET /exercises/available with Authorization (public/global exercises are still returned only to authenticated callers)
 - addFinishedExercise(exercise: CreateFinishedExerciseRequest): Observable<FinishedExercise> - POST /exercises/finished with Authorization
 - getFinishedExercises(): Observable<FinishedExercise[]> - GET /exercises/finished with Authorization
 
 Use HttpClient and environment.apiUrl. Include TypeScript interfaces:
-- Exercise: { id, name, duration, calories }
+- Exercise: { id, name, duration, calories, category?, difficulty?, userId? }; duration is in minutes
 - FinishedExercise: extends Exercise with { userId, date, state: 'completed' | 'cancelled' }
 - CreateFinishedExerciseRequest: { name, duration, calories, date: string, state }
 
@@ -123,7 +126,7 @@ Use createAction and props.
 ### Prompt 9: Create Training Effects
 ```
 Create NgRx effects for training that:
-1. Load available exercises on app init, call trainingService.getAvailableExercises()
+1. Load available exercises after login, call trainingService.getAvailableExercises() with a bearer token
 2. On completeTraining, create finished exercise with state 'completed', call addFinishedExercise
 3. On cancelTraining, create finished exercise with state 'cancelled', call addFinishedExercise
 4. On addFinishedExercise, call trainingService.addFinishedExercise(), dispatch success or failure
@@ -332,7 +335,9 @@ Structure: src/app/training/ folder. Use Angular Material components.
 
 - Use prompts **sequentially** (start with services, then NgRx, then components)
 - **Review generated code** for your specific use cases
-- **Customize** field names if your frontend models differ
+- **Customize** field names if your frontend models differ; do not assume `/api` is part of a relative endpoint if `environment.apiUrl` already includes it
+- `GET /api/recipes` returns `{ data, page, totalPages, totalItems }`, not a bare array; the current frontend may need to unwrap `data`.
+- The current backend has no `/api/auth/refresh`, `/api/recipes/summary`, or thread/message creation routes. Do not generate callers for them without an explicit backend implementation task.
 - **Test incrementally** after each prompt
 - Prompts assume **Angular 17+, standalone components optional, NgRx 19+**
 

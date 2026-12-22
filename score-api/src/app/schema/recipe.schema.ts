@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Document } from 'mongoose';
+import { Document, Schema as MongooseSchema } from 'mongoose';
 
 export type RecipeDocument = Recipe & Document;
 
@@ -23,37 +23,39 @@ export class Ingredient {
 
 export const IngredientSchema = SchemaFactory.createForClass(Ingredient);
 
-@Schema({ timestamps: true })
+@Schema({ timestamps: true, toJSON: { virtuals: true } })
 export class Recipe {
+  id?: string;
+
   @Prop({ required: true })
   title: string;
 
-  @Prop({ required: true })
-  description: string;
+  @Prop()
+  description?: string;
 
   @Prop()
   imageUrl: string;
 
-  @Prop({ required: true })
-  cookingTime: number; // in minutes
+  @Prop()
+  cookingTime?: number; // in minutes
 
-  @Prop({ required: true })
-  servings: number;
+  @Prop()
+  servings?: number;
 
   @Prop({ required: true, enum: Difficulty, default: Difficulty.EASY })
   difficulty: Difficulty;
 
-  @Prop({ type: [IngredientSchema], required: true })
-  ingredients: Ingredient[];
+  @Prop({ type: [MongooseSchema.Types.Mixed], default: [] })
+  ingredients: (string | Ingredient)[];
 
-  @Prop({ type: [String], required: true })
-  instructions: string[];
+  @Prop({ type: MongooseSchema.Types.Mixed, default: [] })
+  instructions: string | string[];
 
-  @Prop({ required: true })
-  authorId: string;
+  @Prop()
+  authorId?: string;
 
-  @Prop({ required: true })
-  category: string;
+  @Prop()
+  category?: string;
 
   @Prop()
   createdAt: Date;
