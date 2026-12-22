@@ -103,7 +103,7 @@ The API uses **JWT (JSON Web Token)** based authentication with a bearer token s
 5. **Logout** invalidates the token by adding it to a database blacklist → `POST /api/auth/logout`
 
 #### JWT Configuration:
-- **Secret Key:** Read from the `JWT_SECRET` environment variable (see `.env.example`)
+- **Secret Key:** Read from the `JWT_SECRET` environment variable in `.env`
 - **Token Expiration:** `JWT_EXPIRATION` is required at startup; use `24h` for the standard configuration.
 - **Token Type:** Bearer Token
 - **Extraction:** From `Authorization` header
@@ -2822,7 +2822,7 @@ NoteFolder: {
 
 ## Environment & Config Notes
 
-Create a `.env` file at the root of the project (see `.env.example` for reference):
+Create a `.env` file at the root of the project:
 
 ```env
 # Database Configuration
@@ -2840,7 +2840,7 @@ JWT_EXPIRATION=24h
 PORT=3000
 CORS_ORIGINS=http://localhost:3000,http://localhost:4200
 
-# Upload values shown in .env.example are currently not read by the upload utility.
+# MAX_FILE_SIZE and UPLOAD_PATH are currently not read by the upload utility.
 # The implemented limit is fixed at 5 MB; paths are ./uploads/recipes and ./uploads/images.
 ```
 
@@ -2853,8 +2853,8 @@ CORS_ORIGINS=http://localhost:3000,http://localhost:4200
 - Uploaded files are stored locally in `./uploads/` and served as static assets.
 - CORS defaults to `http://localhost:3000` and `http://localhost:4200`; use
   `CORS_ORIGINS` to configure additional frontend origins.
-- The environment example is a template: do not commit real database credentials,
-  JWT secrets or password-reset values; use placeholders and rotate exposed values.
+- Keep `.env` local: do not commit real database credentials, JWT secrets or
+  password-reset values; rotate exposed values.
 
 ---
 

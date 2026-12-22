@@ -16,15 +16,7 @@ Nx monorepo containing the `score-api` NestJS backend and `score-api-e2e` tests.
 npm ci
 ```
 
-2. Create your environment file:
-
-```bash
-cp .env.example .env
-```
-
-On PowerShell: `Copy-Item .env.example .env`.
-
-3. Update the required values in `.env`:
+2. Create `.env` at the repository root and set the required values:
 - `MONGODB_URI`
 - `MONGODB_ESTORE_URI`
 - `MONGODB_RECIPES_URI`
@@ -32,7 +24,7 @@ On PowerShell: `Copy-Item .env.example .env`.
 - `JWT_SECRET`
 - `JWT_EXPIRATION`
 
-Use placeholder values in `.env.example`; never commit real credentials.
+Keep `.env` local and never commit real credentials.
 
 ## Run
 
