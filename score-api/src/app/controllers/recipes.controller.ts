@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Put,
+  Patch,
   Delete,
   Body,
   Param,
@@ -10,6 +11,8 @@ import {
   HttpCode,
   HttpStatus,
   ValidationPipe,
+  Request,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -18,6 +21,7 @@ import {
   ApiBody,
   ApiParam,
   ApiQuery,
+  ApiExtraModels,
 } from '@nestjs/swagger';
 import { RecipesService } from '../service/recipes.service';
 import { CreateRecipeDto } from '../dto/create-recipe.dto';
@@ -26,8 +30,11 @@ import { RecipeQueryDto } from '../dto/recipe-query.dto';
 import { PaginatedRecipesWithRatingsResponseDto } from '../dto/recipe-with-rating.dto';
 import { RecipeWithRatingDto } from '../dto/recipe-with-rating.dto';
 import { Recipe } from '../schema/recipe.schema';
+import { OptionalJwtAuthGuard } from '../guards/optional-jwt-auth.guard';
+import { IngredientDto } from '../dto/ingredient.dto';
 
 @ApiTags('Recipes')
+@ApiExtraModels(IngredientDto)
 @Controller('recipes')
 export class RecipesController {
   constructor(private readonly recipesService: RecipesService) {}
@@ -63,10 +70,15 @@ export class RecipesController {
   @ApiResponse({ status: 400, description: 'Invalid input data' })
   @Post()
   @HttpCode(HttpStatus.CREATED)
+  @UseGuards(OptionalJwtAuthGuard)
   async create(
     @Body(ValidationPipe) createRecipeDto: CreateRecipeDto,
+    @Request() req: { user?: { userId: string } },
   ): Promise<Recipe> {
-    return this.recipesService.create(createRecipeDto);
+    return this.recipesService.create({
+      ...createRecipeDto,
+      ...(req.user?.userId && !createRecipeDto.authorId ? { authorId: req.user.userId } : {}),
+    });
   }
 
   @ApiOperation({ summary: 'Get all recipes with pagination and filters' })
@@ -145,6 +157,17 @@ export class RecipesController {
   @Put(':id')
   @HttpCode(HttpStatus.OK)
   async update(
+    @Param('id') id: string,
+    @Body(ValidationPipe) updateRecipeDto: UpdateRecipeDto,
+  ): Promise<Recipe> {
+    return this.recipesService.update(id, updateRecipeDto);
+  }
+
+  @Patch(':id')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Partially update a recipe' })
+  @ApiBody({ type: UpdateRecipeDto })
+  async patch(
     @Param('id') id: string,
     @Body(ValidationPipe) updateRecipeDto: UpdateRecipeDto,
   ): Promise<Recipe> {

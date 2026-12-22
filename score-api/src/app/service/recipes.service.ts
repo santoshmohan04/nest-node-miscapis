@@ -73,6 +73,7 @@ export class RecipesService {
       const ratingInfo = ratingsMap.get(recipeId);
       return {
         ...recipe,
+        id: recipeId,
         averageRating: ratingInfo?.averageRating || 0,
         totalRatings: ratingInfo?.totalRatings || 0,
       };
@@ -99,6 +100,7 @@ export class RecipesService {
 
     return {
       ...recipe,
+      id: recipe._id.toString(),
       averageRating: ratingInfo.averageRating,
       totalRatings: ratingInfo.totalRatings,
     };

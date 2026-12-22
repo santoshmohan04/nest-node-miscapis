@@ -4,6 +4,7 @@ import { RecipesController } from './controllers/recipes.controller';
 import { RecipesService } from './service/recipes.service';
 import { Recipe, RecipeSchema } from './schema/recipe.schema';
 import { RatingsModule } from './ratings.module';
+import { AuthModule } from './auth.module';
 
 @Module({
   imports: [
@@ -12,6 +13,7 @@ import { RatingsModule } from './ratings.module';
       'recipes'
     ),
     RatingsModule,
+    AuthModule,
   ],
   controllers: [RecipesController],
   providers: [RecipesService],

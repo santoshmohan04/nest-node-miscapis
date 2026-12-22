@@ -14,6 +14,8 @@
    - [Exercises](#-exercises)
    - [Workout Plans](#-workout-plans)
    - [Goals](#-goals)
+   - [Home Dashboard](#-home-dashboard)
+   - [Notes & Folders](#-notes--folders)
    - [E-commerce (Products, Cart, Orders, Addresses)](#-e-commerce---products)
    - [Meals](#-meals)
    - [Recipe Management](#-recipe-management)
@@ -41,6 +43,8 @@ The Score API is a comprehensive backend service built with NestJS that provides
 - Workout plan management
 - Weekly goal tracking
 - E-commerce features (Products, Cart, Orders, Addresses)
+- Public home dashboard and authenticated notes/folders
+- User-scoped notes, checklists, and note folders
 - Meal catalog
 - Recipe Management System (Recipes, Favorites, Ratings, Comments, Image Uploads, Shopping Lists, Categories)
 
@@ -56,9 +60,9 @@ The Score API is a comprehensive backend service built with NestJS that provides
 ### Database
 - **MongoDB** with Mongoose (v8+)
 - **Multiple Database Connections:**
-  - `test` database (default) – general app features (auth, employees, exercises, threads, messages, bot)
+  - default connection – auth, employees, exercises, goals, workout plans, threads, messages, notes, folders; bot is stateless
   - `estore` database – e-commerce features (products, cart, orders, addresses)
-  - `recipes` database – recipe management system
+  - `recipes` database – recipes, categories, favorites, ratings, comments and shopping lists
   - `meals` database – meal catalog
 
 ### Authentication & Security
@@ -100,7 +104,7 @@ The API uses **JWT (JSON Web Token)** based authentication with a bearer token s
 
 #### JWT Configuration:
 - **Secret Key:** Read from the `JWT_SECRET` environment variable (see `.env.example`)
-- **Token Expiration:** Read from the `JWT_EXPIRATION` environment variable (default: `24h`)
+- **Token Expiration:** `JWT_EXPIRATION` is required at startup; use `24h` for the standard configuration.
 - **Token Type:** Bearer Token
 - **Extraction:** From `Authorization` header
 - **Blacklist:** Tokens are revoked at logout and stored in the database; subsequent requests with a blacklisted token return `401 Unauthorized`
@@ -108,6 +112,9 @@ The API uses **JWT (JSON Web Token)** based authentication with a bearer token s
 ---
 
 ## API Endpoints
+
+`GET /api` returns `200` with `{ "message": "Hello API" }`. The root `/`
+serves a small HTML landing page; Swagger is at `/docs`.
 
 ### 🔐 Authentication & User Management
 
@@ -124,7 +131,7 @@ Body:
   "lastName": "Doe"
 }
 
-Response: 200 OK
+Response: 201 Created
 {
   "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
   "user": {
@@ -166,12 +173,17 @@ Authorization: Bearer <token>
 
 Response: 200 OK
 {
-  "id": "507f1f77bcf86cd799439011",
-  "email": "user@example.com",
-  "firstName": "John",
-  "lastName": "Doe"
+  "user": {
+    "userId": "507f1f77bcf86cd799439011",
+    "email": "user@example.com",
+    "firstName": "John",
+    "lastName": "Doe"
+  }
 }
 ```
+
+Unlike `/api/profile`, this endpoint returns a wrapper and calls the ID
+`userId`, not `id`.
 
 #### Logout
 ```
@@ -215,9 +227,15 @@ Body:
 
 Response: 200 OK
 {
-  "message": "Password reset email sent"  // or similar; exact message from service
+  "message": "Password reset token generated successfully",
+  "resetToken": "development-only-token"
 }
 ```
+
+If the email does not exist, the response is still `200` with
+`{ "message": "If the email exists, a reset token has been generated" }`.
+`resetToken` is only returned outside production; production does not send an
+email or expose the token. Email delivery is pending.
 
 #### Reset Password
 ```
@@ -226,7 +244,7 @@ Content-Type: application/json
 
 Body:
 {
-  "token": "<reset-token-from-email>",
+  "token": "<reset-token>",
   "newPassword": "newSecurePass123"  // min 6 characters
 }
 
@@ -318,14 +336,16 @@ Response: 200 OK
 
 All employee endpoints are **PUBLIC** (no authentication required).
 
-The Employee schema is flexible and accepts partial data. Common fields include:
+The controller accepts partial data, but creation requires `id`, `firstName`,
+`lastName` and `email` in the schema. `id` and `email` are unique; `:id` uses
+the custom `id`, not MongoDB `_id`.
 
 #### Create Employee
 ```
 POST /api/employees
 Content-Type: application/json
 
-Body (all fields optional; pass any Employee fields you need):
+Body (id, firstName, lastName and email required):
 {
   "id": "EMP001",
   "firstName": "Jane",
@@ -352,8 +372,10 @@ Response: 201 Created
 GET /api/employees
 
 Response: 200 OK
-[...]
+{ "data": [...], "page": 1, "totalPages": 1, "totalItems": 1 }
 ```
+
+Pagination defaults: `page=1`, `limit=20`.
 
 #### Get Employee by ID
 ```
@@ -422,8 +444,11 @@ Authorization: Bearer <token>
 Response: 200 OK
 [
   {
-    "id": "...",
+    "_id": "...",
     "userId": "...",
+    "title": "...",
+    "isActive": true,
+    "lastMessageAt": "2024-01-01T00:00:00.000Z",
     "createdAt": "2024-01-01T00:00:00.000Z"
   }
 ]
@@ -437,14 +462,20 @@ Authorization: Bearer <token>
 Response: 200 OK
 [
   {
-    "id": "...",
+    "_id": "...",
     "threadId": "...",
-    "text": "Hello",
+    "userId": "...",
+    "content": "Hello",
     "sender": "user",
+    "metadata": null,
     "createdAt": "2024-01-01T00:00:00.000Z"
   }
 ]
 ```
+
+The only HTTP routes are `GET /api/threads` and `GET /api/messages/:threadId`.
+There are no public thread/message creation routes. The message read route
+checks JWT authentication but does not currently check thread ownership.
 
 ---
 
@@ -466,10 +497,13 @@ Body:
 Response: 200 OK
 {
   "intent": "weather",   // "weather" | "currency" | "joke" | "unknown"
-  "response": "Here is the current weather...",
+  "response": "I detected you're asking about weather. The current weather in your area is sunny with a temperature of 72°F.",
   "data": {...}          // optional extra data depending on intent
 }
 ```
+
+Bot intent matching and weather/currency/joke data are static examples; no
+external provider is integrated.
 
 ---
 
@@ -490,7 +524,7 @@ Response: 200 OK
   {
     "id": "...",
     "name": "Push-ups",
-    "duration": 600,
+    "duration": 30,
     "calories": 50,
     "category": "Strength",
     "difficulty": "Beginner",
@@ -508,7 +542,7 @@ Content-Type: application/json
 Body:
 {
   "name": "Squats",
-  "duration": 600,
+  "duration": 30,
   "calories": 60,
   "category": "Strength",      // optional: "Cardio"|"Strength"|"Flexibility"|"HIIT"|"Other"
   "difficulty": "Beginner"     // optional: "Beginner"|"Intermediate"|"Advanced"
@@ -538,7 +572,7 @@ Content-Type: application/json
 Body:
 {
   "name": "Morning Run",
-  "duration": 1800,           // seconds
+  "duration": 30,              // minutes
   "calories": 200,
   "date": "2024-01-01T00:00:00.000Z",
   "state": "completed"        // "completed" | "cancelled"
@@ -558,7 +592,7 @@ Response: 200 OK
   {
     "id": "...",
     "name": "Morning Run",
-    "duration": 1800,
+    "duration": 30,
     "calories": 200,
     "date": "2024-01-01T00:00:00.000Z",
     "state": "completed",
@@ -576,11 +610,13 @@ Response: 200 OK
 {
   "totalSessions": 15,
   "totalCalories": 3200,
-  "totalDuration": 27000,
+  "totalDuration": 450,
   "streakDays": 5,
-  "completionRate": 0.93
+  "completionRate": 93
 }
 ```
+
+Completion rate is a percentage, not a fraction.
 
 #### Get Finished Exercises Summary
 ```
@@ -595,7 +631,7 @@ Response: 200 OK
     "period": "2024-W01",
     "totalSessions": 5,
     "totalCalories": 800,
-    "totalDuration": 9000
+    "totalDuration": 150
   }
 ]
 ```
@@ -609,7 +645,7 @@ Content-Type: application/json
 Body (all fields optional):
 {
   "name": "Evening Run",
-  "duration": 2100,
+  "duration": 35,
   "calories": 230,
   "state": "completed"
 }
@@ -705,47 +741,151 @@ Response: 200 OK
 
 **Authentication Required** ✅
 
-Weekly fitness goals per user. Calling `POST /api/goals` when a goal already exists for the current week will upsert (update) it.
+Fitness goals are scoped to the authenticated user. `GET /api/goals/current`
+returns an array of active goals whose date ranges include now; it returns `200 OK`
+with `[]` if none are set. The legacy weekly-goal payload remains supported.
 
-#### Set / Update Weekly Goal
+#### Create / Set a Goal
 ```
 POST /api/goals
 Authorization: Bearer <token>
 Content-Type: application/json
 
-Body (all fields optional):
+Body:
 {
-  "targetSessions": 5,
-  "targetCalories": 2000,
-  "targetMinutes": 300
+  "type": "workout_frequency",
+  "title": "4 Workouts This Week",
+  "description": "Optional description",
+  "targetValue": 4,
+  "currentValue": 2,
+  "unit": "workouts",
+  "startDate": "2026-12-21T00:00:00.000Z",
+  "targetDate": "2026-12-27T23:59:59.000Z",
+  "status": "active"
 }
 
-Response: 201 Created (or 200 OK on upsert)
+Response: 201 Created
 {
-  "id": "...",
-  "userId": "...",
-  "weekStart": "2024-01-01T00:00:00.000Z",
-  "targetSessions": 5,
-  "targetCalories": 2000,
-  "targetMinutes": 300
+  "id": "507f1f77bcf86cd799439011",
+  "type": "workout_frequency",
+  "title": "4 Workouts This Week",
+  "description": "Optional description",
+  "targetValue": 4,
+  "currentValue": 2,
+  "unit": "workouts",
+  "startDate": "2026-12-21T00:00:00.000Z",
+  "targetDate": "2026-12-27T23:59:59.000Z",
+  "status": "active",
+  "createdAt": "2026-12-21T00:00:00.000Z",
+  "updatedAt": "2026-12-21T00:00:00.000Z"
 }
 ```
 
-#### Get Current Weekly Goal
+Types: `weight`, `steps`, `calories`, `workout_frequency`, `custom`.
+Statuses: `active`, `completed`, `abandoned`. Defaults are `custom`,
+`Untitled Goal`, target `1`, current `0`, unit `units`, `active`, and the
+current week's date range. The legacy payload
+`{ "targetSessions": 5, "targetCalories": 2000, "targetMinutes": 300 }`
+still upserts a single goal for the current week and includes the legacy
+`weekStart`, `targetSessions`, `targetCalories`, `targetMinutes`, and `progress`
+fields alongside the frontend goal fields.
+
+#### Get Current Goals
 ```
 GET /api/goals/current
 Authorization: Bearer <token>
 
 Response: 200 OK
+[]  // no active goals
+```
+
+When goals exist, this endpoint returns an array of goal objects as shown above.
+
+| Method | Endpoint | Request / response |
+| :--- | :--- | :--- |
+| GET | `/api/goals` | `200`: `{ content, totalElements, totalPages, size, number, pageable, sort, first, last, numberOfElements, empty }`; `page` is zero-based and defaults to `0`, `size` defaults to `20` (`limit` is also accepted); optional `type`, `status`, and `sort` (e.g. `createdAt,desc`) |
+| GET | `/api/goals/:id` | `200`: goal; `404`: not found |
+| PUT | `/api/goals/:id` | Partial goal; `200`: updated goal; `404`: not found |
+| PATCH | `/api/goals/:id/progress` | `{ "currentValue": 3 }`; `200`: updated goal |
+| DELETE | `/api/goals/:id` | `200`: `{ "message": "Goal deleted successfully" }` |
+
+---
+
+### 🏠 Home Dashboard
+
+#### Get Dashboard Data (PUBLIC)
+```
+GET /api/home
+
+Response: 200 OK
 {
-  "id": "...",
-  "userId": "...",
-  "weekStart": "2024-01-01T00:00:00.000Z",
-  "targetSessions": 5,
-  "targetCalories": 2000,
-  "targetMinutes": 300
+  "featuredProducts": [
+    { "id": "507f1f77bcf86cd799439011", "name": "Wireless Headphones", "title": "Wireless Headphones" }
+  ],
+  "popularCategories": [
+    { "id": "electronics", "name": "electronics" }
+  ],
+  "bannerImages": []
 }
 ```
+
+Featured products are returned from the e-commerce catalog. Popular categories
+are the distinct product category values, with the category value used as both
+ID and name. Banner images are empty because no banner data source is configured.
+When the catalog is empty, all three arrays are empty.
+
+---
+
+### 📝 Notes & Folders
+
+All endpoints require `Authorization: Bearer <token>` and only return or modify
+the authenticated user's data. Note and folder IDs are strings; the server
+generates IDs if omitted. Dates are ISO 8601 strings.
+
+| Method | Endpoint | Request / response |
+| :--- | :--- | :--- |
+| GET | `/api/notes` | `200`: array of notes, including soft-deleted notes; `[]` when empty |
+| GET | `/api/notes/:id` | `200`: note; `404`: not found |
+| POST | `/api/notes` | Partial note; `201`: created note |
+| PUT | `/api/notes/:id` | Partial note; `200`: updated note |
+| PATCH | `/api/notes/:id` | Partial note; `200`: updated note |
+| DELETE | `/api/notes/:id` | `200`: permanently deletes the note |
+| GET | `/api/folders` | `200`: array of folders, ordered by `order`; `[]` when empty |
+| POST | `/api/folders` | Partial folder; `201`: created folder |
+| PUT | `/api/folders/:id` | Partial folder; `200`: updated folder |
+| DELETE | `/api/folders/:id` | `200`: deletes the folder and removes its ID from its owner's notes |
+
+```json
+{
+  "id": "generated-id",
+  "title": "Ui Tasks",
+  "content": "Note body text",
+  "createdAt": "2026-05-17T10:00:00.000Z",
+  "updatedAt": "2026-05-17T10:00:00.000Z",
+  "color": "#fef3c7",
+  "folderId": "optional-folder-id",
+  "favorite": false,
+  "deleted": false,
+  "deletedAt": null,
+  "isChecklist": false,
+  "checklistItems": [
+    { "id": "item-1", "text": "Checklist item text", "checked": false, "order": 0 }
+  ]
+}
+```
+
+Note defaults: `title: "Untitled"`, `content: ""`, `color: "#fef3c7"`,
+`favorite: false`, `deleted: false`, `deletedAt: null`, `isChecklist: false`,
+and `checklistItems: []`. Setting `deleted: true` records `deletedAt` unless
+one is supplied; setting `deleted: false` clears it. Set `folderId` to `null`
+to remove a note from a folder; an empty PUT also removes it for compatibility
+with clients that omit an undefined folder ID. An empty PATCH does not change
+the folder.
+
+Folder response: `{ "id": "generated-id", "name": "Work", "icon": "folder",
+"color": "#fef3c7", "order": 0, "createdAt": "2026-05-17T10:00:00.000Z" }`.
+Folder defaults: `name: "Untitled"`, `icon: "folder"`, `color: "#fef3c7"`,
+`order: 0`. Duplicate supplied IDs return `409`; invalid input returns `400`.
 
 ---
 
@@ -753,7 +893,15 @@ Response: 200 OK
 
 #### Get All Products (PUBLIC)
 ```
-GET /api/products
+GET /api/products?page=1&limit=20
+
+Response: 200 OK
+{ "data": [...], "page": 1, "totalPages": 0, "totalItems": 0 }
+```
+
+#### Get Products Grouped by Category (PUBLIC)
+```
+GET /api/products/categorized
 
 Response: 200 OK
 {
@@ -862,11 +1010,14 @@ Response: 200 OK
 {
   "itemsCount": 3,
   "subTotal": 2599.97,
-  "tax": 259.99,
-  "delivery": 10.00,
-  "grandTotal": 2869.96
+  "tax": 467.99,
+  "delivery": 50,
+  "grandTotal": 3117.96
 }
 ```
+
+Tax is 18% of subtotal; delivery is 50 if subtotal is positive, otherwise 0.
+Amounts are rounded to two decimals.
 
 #### Add Item to Cart
 ```
@@ -911,7 +1062,7 @@ Authorization: Bearer <token>
 
 Response: 200 OK
 {
-  "message": "Item removed from cart successfully"
+  "message": "Cart item removed successfully"
 }
 ```
 
@@ -949,12 +1100,12 @@ Body:
       "image": "https://..."
     }
   ],
-  "total": 2259.98
+  "total": 2409.98
 }
 
 Response: 201 Created
 {
-  "message": "Order created successfully",
+  "message": "Order placed successfully",
   "orderId": "..."
 }
 ```
@@ -982,27 +1133,28 @@ Response: 200 OK
 {
   "items": [...],
   "subTotal": 1999.98,
-  "tax": 199.99,
-  "delivery": 10.00,
-  "grandTotal": 2209.97
+  "tax": 360,
+  "delivery": 50,
+  "grandTotal": 2409.98
 }
 ```
 
+Preview calculates from supplied item prices and quantities. The order create
+endpoint stores the submitted `total`; it does not recalculate or validate it
+against product prices, and it clears the cart after saving.
+
 #### Get All Orders
 ```
-GET /api/orders
+GET /api/orders?page=1&limit=20
 Authorization: Bearer <token>
 
 Response: 200 OK
-[
-  {
-    "id": "...",
-    "items": [...],
-    "total": 2209.97,
-    "date": "2024-01-01T00:00:00.000Z",
-    "status": "pending"
-  }
-]
+{
+  "data": [
+    { "id": "...", "items": [...], "total": 2409.98, "date": "2024-01-01T00:00:00.000Z", "status": "pending" }
+  ],
+  "page": 1, "totalPages": 1, "totalItems": 1
+}
 ```
 
 #### Get Order by ID
@@ -1014,7 +1166,7 @@ Response: 200 OK
 {
   "id": "...",
   "items": [...],
-  "total": 2209.97,
+  "total": 2409.98,
   "date": "2024-01-01T00:00:00.000Z",
   "status": "pending"
 }
@@ -1115,7 +1267,9 @@ Response: 200 OK
 
 ### 🍳 Recipe Management
 
-All recipe endpoints are **PUBLIC** (no authentication required).
+Recipe CRUD is **PUBLIC** (no authentication required). Recipe creation can
+optionally use a bearer token to populate `authorId` when omitted. Favorites,
+rating writes and comment writes are protected; ratings/comments reads are public.
 
 #### Get All Recipes (with Pagination, Search, Filtering)
 ```
@@ -1132,7 +1286,7 @@ Example: GET /api/recipes?page=1&limit=10&search=pasta&difficulty=easy
 
 Response: 200 OK
 {
-  "recipes": [
+  "data": [
     {
       "id": "...",
       "title": "Classic Pasta Carbonara",
@@ -1162,10 +1316,9 @@ Response: 200 OK
       "updatedAt": "2024-01-01T00:00:00.000Z"
     }
   ],
-  "total": 45,
   "page": 1,
-  "limit": 10,
-  "totalPages": 5
+  "totalPages": 5,
+  "totalItems": 45
 }
 ```
 
@@ -1198,7 +1351,14 @@ Response: 200 OK
 POST /api/recipes
 Content-Type: application/json
 
-Body:
+Minimal body (also accepted by PUT and PATCH):
+{
+  "title": "Idli",
+  "description": "Breakfast",
+  "ingredients": ["Rice", "sambar", "chetney"]
+}
+
+Detailed body (all fields other than title are optional):
 {
   "title": "Classic Pasta Carbonara",
   "description": "Traditional Italian pasta dish",
@@ -1231,9 +1391,18 @@ Response: 201 Created
 {...recipe object...}
 ```
 
+Ingredients can be strings or structured `{ "name", "quantity", "unit" }`
+objects; the supplied format is preserved. Instructions can be a string or an
+array of strings. Omitted ingredients and instructions default to `[]`;
+`difficulty` defaults to `easy`. Omitted cooking time, servings and category
+are left unset rather than invented. `authorId` is optional; when a bearer token
+is supplied and no author ID is provided, the authenticated user ID is used.
+The response includes both `id` and `_id`.
+
 #### Update Recipe (PUBLIC)
 ```
 PUT /api/recipes/:id
+PATCH /api/recipes/:id
 Content-Type: application/json
 
 Body (all fields optional):
@@ -1268,7 +1437,7 @@ Authorization: Bearer <token>
 
 Response: 201 Created
 {
-  "id": "...",
+  "_id": "...",
   "userId": "...",
   "recipeId": "...",
   "createdAt": "2024-01-01T00:00:00.000Z"
@@ -1294,8 +1463,7 @@ Authorization: Bearer <token>
 Response: 200 OK
 [
   {
-    "id": "...",
-    "userId": "...",
+    "favoriteId": "...",
     "recipe": {
       "id": "...",
       "title": "Classic Pasta Carbonara",
@@ -1326,7 +1494,7 @@ Body:
 
 Response: 201 Created
 {
-  "id": "...",
+  "_id": "...",
   "userId": "...",
   "recipeId": "...",
   "rating": 5,
@@ -1342,7 +1510,6 @@ GET /api/recipes/:id/ratings
 
 Response: 200 OK
 {
-  "recipeId": "...",
   "averageRating": 4.5,
   "totalRatings": 12,
   "ratings": [...]
@@ -1366,7 +1533,7 @@ Body:
 
 Response: 201 Created
 {
-  "id": "...",
+  "_id": "...",
   "recipeId": "...",
   "userId": "...",
   "text": "This recipe is amazing! Made it last night.",
@@ -1380,7 +1547,6 @@ GET /api/recipes/:id/comments
 
 Response: 200 OK
 {
-  "recipeId": "...",
   "totalComments": 3,
   "comments": [
     {
@@ -1430,7 +1596,7 @@ Response: 200 OK
 Errors:
 - 400 Bad Request: "No file uploaded"
 - 400 Bad Request: "Only image files are allowed (jpeg, jpg, png, gif, webp)"
-- 400 Bad Request: File too large (> 5 MB)
+- 413 Payload Too Large: File too large (> 5 MB)
 ```
 
 **Note:** Recipe images are stored in `./uploads/recipes/` and served as static files at `/uploads/recipes/<filename>`.
@@ -1503,7 +1669,7 @@ Body:
 
 Response: 201 Created
 {
-  "id": "...",
+  "_id": "...",
   "userId": "...",
   "name": "Parmesan Cheese",
   "quantity": 200,
@@ -1610,14 +1776,14 @@ Body:
 
 Response: 201 Created
 {
-  "id": "...",
+  "_id": "...",
   "name": "Japanese",
   "icon": "🍣",
   "createdAt": "2024-01-01T00:00:00.000Z"
 }
 
 Errors:
-- 409 Conflict: "Category with this name already exists" (if duplicate name)
+- 409 Conflict: `Category "Japanese" already exists` (if duplicate name)
 ```
 
 #### Delete Category
@@ -1643,7 +1809,7 @@ GET /api/meals
 Response: 200 OK
 [
   {
-    "id": "...",
+    "_id": "...",
     "title": "Spaghetti Bolognese",
     "slug": "spaghetti-bolognese",
     "image": "/uploads/images/uuid.jpg",
@@ -1663,7 +1829,7 @@ Example: GET /api/meals/spaghetti-bolognese
 
 Response: 200 OK
 {
-  "id": "...",
+  "_id": "...",
   "title": "Spaghetti Bolognese",
   "slug": "spaghetti-bolognese",
   "image": "/uploads/images/uuid.jpg",
@@ -1693,6 +1859,10 @@ Body:
 Response: 201 Created
 {...meal object...}
 ```
+
+Meal list/detail return MongoDB `_id` (not `id`); create uses Mongoose's
+default serialized `_id`. The service maps `name` to `creator` and `email`
+to `creator_email`.
 
 ---
 
@@ -1847,7 +2017,7 @@ export const authService = {
   // Get current user
   getCurrentUser: async () => {
     const response = await apiClient.get('/auth/me');
-    return response.data;
+    return response.data.user;
   },
 
   // Check if authenticated
@@ -2339,6 +2509,7 @@ export const environment = {
   firstName: string,
   lastName: string,
   fcmToken?: string,
+  isActive: boolean (default true),
   createdAt: Date,
   updatedAt: Date
 }
@@ -2376,11 +2547,11 @@ export const environment = {
   title: string,
   price: string,
   image: string,
-  category: string ('cameras' | 'products' | 'shirts' | 'smartphones' | 'watches'),
-  createdAt: Date,
-  updatedAt: Date
+  category: string (e.g. 'cameras', 'products', 'shirts', 'smartphones', 'watches')
 }
 ```
+
+Products have no timestamps in the current schema.
 
 ### Cart Item Schema
 ```typescript
@@ -2389,8 +2560,7 @@ export const environment = {
   userId: ObjectId (ref: User),
   productId: ObjectId (ref: Product),
   quantity: number,
-  createdAt: Date,
-  updatedAt: Date
+  createdAt: Date
 }
 ```
 
@@ -2407,12 +2577,12 @@ export const environment = {
     image: string
   }],
   total: number,
-  status: string ('pending' | 'processing' | 'shipped' | 'delivered'),
-  date: Date,
-  createdAt: Date,
-  updatedAt: Date
+  status: string (default 'pending'; examples: 'confirmed', 'shipped', 'delivered'),
+  date: Date
 }
 ```
+
+Order status updates are not exposed through a route; this is a stored field.
 
 ### Address Schema
 ```typescript
@@ -2428,8 +2598,7 @@ export const environment = {
   pincode: string,
   country: string,
   isDefault: boolean,
-  createdAt: Date,
-  updatedAt: Date
+  createdAt: Date
 }
 ```
 
@@ -2439,7 +2608,7 @@ export const environment = {
 {
   _id: ObjectId,
   name: string,
-  duration: number,   // seconds
+  duration: number,   // minutes
   calories: number,
   category: string ('Cardio' | 'Strength' | 'Flexibility' | 'HIIT' | 'Other', default: 'Other'),
   difficulty: string ('Beginner' | 'Intermediate' | 'Advanced', default: 'Beginner'),
@@ -2456,7 +2625,7 @@ export const environment = {
   _id: ObjectId,
   userId: ObjectId (ref: User),
   name: string,
-  duration: number,   // seconds
+  duration: number,   // minutes
   calories: number,
   date: Date,
   state: string ('completed' | 'cancelled'),
@@ -2489,6 +2658,15 @@ export const environment = {
   targetSessions: number | null,
   targetCalories: number | null,
   targetMinutes: number | null,
+  type?: 'weight' | 'steps' | 'calories' | 'workout_frequency' | 'custom',
+  title?: string,
+  description?: string,
+  targetValue?: number,
+  currentValue?: number,
+  unit?: string,
+  startDate?: Date,
+  targetDate?: Date,
+  status?: 'active' | 'completed' | 'abandoned',
   createdAt: Date,
   updatedAt: Date
 }
@@ -2499,6 +2677,9 @@ export const environment = {
 {
   _id: ObjectId,
   userId: ObjectId (ref: User),
+  title: string,
+  isActive: boolean,
+  lastMessageAt: Date,
   createdAt: Date,
   updatedAt: Date
 }
@@ -2509,8 +2690,10 @@ export const environment = {
 {
   _id: ObjectId,
   threadId: ObjectId (ref: Thread),
-  text: string,
+  userId: ObjectId (ref: User),
+  content: string,
   sender: string ('user' | 'bot'),
+  metadata?: object,
   createdAt: Date,
   updatedAt: Date
 }
@@ -2537,30 +2720,29 @@ export const environment = {
 {
   _id: ObjectId,
   title: string,
-  description: string,
-  ingredients: [{
-    name: string,
-    quantity: number,
-    unit: string
-  }],
-  instructions: string[],      // array of step strings
-  cookingTime: number,         // total time in minutes
-  servings: number,
-  difficulty: string ('easy' | 'medium' | 'hard'),
-  category: string,
+  description?: string,
+  ingredients: (string | { name: string; quantity: number; unit: string })[],
+  instructions: string | string[],
+  cookingTime?: number,        // total time in minutes
+  servings?: number,
+  difficulty: string ('easy' | 'medium' | 'hard'; default 'easy'),
+  category?: string,
   imageUrl?: string,
-  authorId: string,
+  authorId?: string,
   createdAt: Date,
   updatedAt: Date
 }
 ```
 
+New recipe creation responses include `id` and `_id`; lean list/detail
+responses also add `id`.
+
 ### Favorite Schema
 ```typescript
 {
   _id: ObjectId,
-  userId: ObjectId (ref: User),
-  recipeId: ObjectId (ref: Recipe),
+  userId: string,
+  recipeId: string,
   createdAt: Date,
   updatedAt: Date
 }
@@ -2571,8 +2753,8 @@ export const environment = {
 ```typescript
 {
   _id: ObjectId,
-  userId: ObjectId (ref: User),
-  recipeId: ObjectId (ref: Recipe),
+  userId: string,
+  recipeId: string,
   rating: number (1-5),
   createdAt: Date,
   updatedAt: Date
@@ -2584,8 +2766,8 @@ export const environment = {
 ```typescript
 {
   _id: ObjectId,
-  recipeId: ObjectId (ref: Recipe),
-  userId: ObjectId (ref: User),
+  recipeId: string,
+  userId: string,
   text: string (max 1000 chars),
   createdAt: Date,
   updatedAt: Date
@@ -2617,6 +2799,25 @@ export const environment = {
 }
 ```
 
+### Note and NoteFolder Schemas
+
+Both use the default MongoDB connection and string `_id` values (generated
+UUIDs when not supplied); user ownership is stored as `userId: string`.
+
+```typescript
+Note: {
+  _id: string, userId: string, title: string, content: string, color: string,
+  folderId?: string | null, favorite: boolean, deleted: boolean,
+  deletedAt: Date | null, isChecklist: boolean,
+  checklistItems: { id: string, text: string, checked: boolean, order: number }[],
+  createdAt: Date, updatedAt: Date
+}
+NoteFolder: {
+  _id: string, userId: string, name: string, icon: string, color: string,
+  order: number, createdAt: Date, updatedAt: Date
+}
+```
+
 ---
 
 ## Environment & Config Notes
@@ -2637,19 +2838,23 @@ JWT_EXPIRATION=24h
 
 # Server Configuration
 PORT=3000
+CORS_ORIGINS=http://localhost:3000,http://localhost:4200
 
-# Upload Configuration (optional)
-MAX_FILE_SIZE=5242880   # 5 MB in bytes
-UPLOAD_PATH=./uploads/recipes
+# Upload values shown in .env.example are currently not read by the upload utility.
+# The implemented limit is fixed at 5 MB; paths are ./uploads/recipes and ./uploads/images.
 ```
 
 **Key Notes:**
-- JWT tokens expire after `JWT_EXPIRATION` (default `24h`). After expiry, re-login is required.
-- The `test` database is used for auth, employees, exercises, goals, workout plans, threads, messages, and bot features.
+- `JWT_EXPIRATION` is validated as required; the auth module falls back to `24h` only if an empty value bypasses startup validation. Re-login after expiry.
+- The default database is used for auth, employees, exercises, goals, workout plans, threads, messages, notes and folders; bot is stateless.
 - The `estore` database is used for products, cart, orders, and addresses.
 - The `recipes` database is used for recipes, favorites, ratings, comments, shopping lists, and recipe categories.
 - The `meals` database is used for the meal catalog.
 - Uploaded files are stored locally in `./uploads/` and served as static assets.
+- CORS defaults to `http://localhost:3000` and `http://localhost:4200`; use
+  `CORS_ORIGINS` to configure additional frontend origins.
+- The environment example is a template: do not commit real database credentials,
+  JWT secrets or password-reset values; use placeholders and rotate exposed values.
 
 ---
 
@@ -2664,8 +2869,8 @@ UPLOAD_PATH=./uploads/recipes
    ```
 
 2. **CORS Configuration:**
-   - Currently allows all origins (`app.enableCors()`)
-   - Restrict to specific frontend domains in production
+   - CORS currently allows configured origins (localhost defaults); set the
+     production frontend origins explicitly via `CORS_ORIGINS`.
    ```typescript
    app.enableCors({
      origin: ['http://localhost:4200', 'https://your-frontend.com'],
@@ -2688,16 +2893,17 @@ UPLOAD_PATH=./uploads/recipes
 ### 📝 Documentation Improvements
 
 1. **Swagger Annotations:**
-   - Add more detailed Swagger decorators for better Swagger UI documentation
+   - Add `addBearerAuth()` to the Swagger builder; add missing method-level
+     security and operation/response/multipart documentation. See
+     [SWAGGER_MODULES_STATUS.md](SWAGGER_MODULES_STATUS.md).
    ```typescript
    @ApiTags('products')
    @ApiResponse({ status: 200, description: 'Products retrieved successfully' })
    ```
 
 2. **README Updates:**
-   - Add setup instructions
-   - Add database seeding instructions
-   - Add testing instructions
+   - Basic setup and commands are documented; operational seeding guidance
+     and a reproducible live-database integration workflow are still pending.
 
 ### 🏗️ Architecture Improvements
 
@@ -2723,7 +2929,8 @@ UPLOAD_PATH=./uploads/recipes
    - Implement short-lived access tokens + long-lived refresh tokens for better security
 
 4. **Pagination:**
-   - Add pagination to remaining list endpoints (employees, orders, products)
+   - Employees, orders and products already support pagination; other list
+     endpoints may be paginated if needed.
    ```
    GET /api/products?page=1&limit=20
    ```
@@ -2731,13 +2938,12 @@ UPLOAD_PATH=./uploads/recipes
 ### 🧪 Testing
 
 1. **Unit Tests:**
-   - Add unit tests for services
-   - Current test files exist but need implementation
+   - Controller/HTTP tests exist for home, notes/folders, goals and recipes.
+     Broader service and integration coverage remains pending.
 
 2. **E2E Tests:**
-   - Implement end-to-end tests for critical flows
-   - Test authentication flow
-   - Test e-commerce checkout flow
+   - The e2e project currently tests only `GET /api`; authentication and
+     checkout flows are not covered.
 
 3. **Integration Tests:**
    - Test database operations
@@ -2771,7 +2977,7 @@ UPLOAD_PATH=./uploads/recipes
    - Implement order tracking
 
 5. **Product Reviews:**
-   - Add product reviews and rating system
+   - Recipe ratings are implemented; product reviews and ratings are not.
 
 ### 🐳 DevOps
 
@@ -2785,6 +2991,20 @@ UPLOAD_PATH=./uploads/recipes
 3. **Environment Management:**
    - Separate configs for dev/staging/production
 
+### Other known gaps
+
+- `/api/auth/refresh` and refresh tokens are not implemented.
+- `/api/recipes/summary` is not implemented. `GET /api/recipes` is paginated
+  (`data`, `page`, `totalPages`, `totalItems`), not a bare array.
+- Thread/message creation routes are not exposed; message reads currently do
+  not verify that the authenticated user owns the thread.
+- The frontend's recipe model uses string ingredients and optional fields; the
+  backend supports those, but legacy recipe data may still contain objects.
+- Games scores are simulated; bot weather/currency responses are static.
+- Recipe CRUD is public; uploads and employee CRUD are also public. Explicit
+  ownership/authorization policies should be decided before exposing them
+  beyond a trusted environment.
+
 ---
 
 ## Quick Start Checklist for Frontend Developers
@@ -2795,7 +3015,8 @@ UPLOAD_PATH=./uploads/recipes
 - [ ] Implement axios/HTTP interceptors for automatic token injection
 - [ ] Create protected route guards
 - [ ] Implement login/register pages
-- [ ] Store JWT token in localStorage (or httpOnly cookies for better security)
+- [ ] Choose token storage deliberately; the API currently uses bearer tokens,
+  not httpOnly cookies. Avoid assuming cookie support exists.
 - [ ] Handle 401 responses globally (redirect to login)
 - [ ] Implement logout functionality (calls `POST /api/auth/logout` to blacklist token)
 - [ ] Create service files for each API module (products, cart, orders, etc.)
@@ -2870,7 +3091,7 @@ For questions or issues with the API:
 
 ---
 
-**Last Updated:** May 2026
-**Version:** 1.0.0
+**Last Updated:** December 2026
+**Swagger Version:** 1.0
 **API Base URL:** `http://localhost:3000/api`
 **Swagger UI:** `http://localhost:3000/docs`

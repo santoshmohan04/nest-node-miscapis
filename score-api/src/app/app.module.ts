@@ -25,6 +25,8 @@ import { ShoppingListModule } from './shopping-list.module';
 import { RecipeCategoriesModule } from './recipe-categories.module';
 import { GoalsModule } from './goals.module';
 import { MealsModule } from './meals.module';
+import { HomeModule } from './home.module';
+import { NotesModule } from './notes.module';
 
 type EnvConfig = {
   MONGODB_URI: string;
@@ -129,6 +131,8 @@ const validateEnv = (config: Record<string, unknown>): EnvConfig => {
     ShoppingListModule,
     RecipeCategoriesModule,
     MealsModule,
+    HomeModule,
+    NotesModule,
   ],
   controllers: [AppController, GamesController],
   providers: [

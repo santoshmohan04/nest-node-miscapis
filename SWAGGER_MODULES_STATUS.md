@@ -1,114 +1,46 @@
-# Swagger Documentation Status - All Modules
+# Swagger Documentation Status
 
-## ✅ All Controllers Now Have @ApiTags
+Swagger UI: `http://localhost:3000/docs`. The API itself is under `/api`.
+This inventory describes the current decorators, not a claim that every endpoint
+has complete request/response documentation. See [API_DOCUMENTATION.md](API_DOCUMENTATION.md)
+for the route and response reference, and [SWAGGER_DOCUMENTATION_GUIDE.md](SWAGGER_DOCUMENTATION_GUIDE.md)
+for Swagger usage and remaining documentation work.
 
-### Documented Controllers (14 Total)
+| Controller | Swagger tag | Routes | Auth documentation |
+| --- | --- | --- | --- |
+| App | none | `GET /api` | Public |
+| Authentication / Profile / Users | Authentication, Profile, Users | `/auth`, `/profile`, `/users/fcm-token` | Method-level bearer annotations on protected routes |
+| Employees | Employees | `/employees` | Public |
+| Games | Games | `/games/scores` (SSE), `/games/stop` | Public |
+| Threads / Messages | Threads, Messages | `/threads`, `/messages/:threadId` | Bearer |
+| Bot | Bot | `/bot/intent` | Bearer |
+| Exercises | Exercises | `/exercises/available`, `/exercises/finished` and subroutes | Bearer |
+| Workout Plans | Workout Plans | `/workout-plans` | Bearer |
+| Goals | Goals | `/goals` and subroutes | Bearer |
+| Home | Home | `/home` | Public |
+| Notes / Folders | Notes, Folders | `/notes`, `/folders` | Bearer |
+| Products | Products | `/products` and subroutes | Public |
+| Cart / Orders / Addresses | Cart, Orders, Addresses | `/cart`, `/orders`, `/addresses` | Bearer |
+| Recipes | Recipes | `/recipes` and subroutes | Public; create optionally reads a bearer token |
+| Comments | Comments | `/recipes/:id/comments`, `/comments/:id` | Runtime guard on writes; missing method-level bearer annotations |
+| Ratings | Ratings | `/recipes/:id/rate`, `/recipes/:id/ratings` | Runtime guard on rate; missing method-level bearer annotation |
+| Favorites | Favorites | `/recipes/:id/favorite`, `/users/me/favorites` | Bearer |
+| Recipe Categories | Recipe Categories | `/recipe-categories` | Public |
+| Shopping List | Shopping List | `/shopping-list` | Bearer |
+| Uploads | Uploads | `/uploads/recipe-image`, `/uploads/images` | Public |
+| Meals | Meals | `/meals`, `/meals/:slug` | Public |
 
-| Module | Tag | Route | Status |
-|--------|-----|-------|--------|
-| Authentication | `@ApiTags('Authentication')` | `/auth` | ✅ Documented |
-| Products | `@ApiTags('Products')` | `/products` | ✅ Documented |
-| Cart | `@ApiTags('Cart')` | `/cart` | ✅ Documented |
-| Orders | `@ApiTags('Orders')` | `/orders` | ✅ Documented |
-| Addresses | `@ApiTags('Addresses')` | `/addresses` | ✅ Documented |
-| Recipes | `@ApiTags('Recipes')` | `/recipes` | ✅ Documented |
-| Exercises | `@ApiTags('Exercises')` | `/exercises` | ✅ Documented |
-| Employees | `@ApiTags('Employees')` | `/employees` | ✅ **NEWLY ADDED** |
-| Goals | `@ApiTags('Goals')` | `/goals` | ✅ **NEWLY ADDED** |
-| Messages | `@ApiTags('Messages')` | `/messages` | ✅ **NEWLY ADDED** |
-| Meals | `@ApiTags('Meals')` | `/meals` | ✅ **NEWLY ADDED** |
-| Comments | `@ApiTags('Comments')` | `/recipes/:id/comments` | ✅ **NEWLY ADDED** |
-| Ratings | `@ApiTags('Ratings')` | `/recipes/:id/rate` | ✅ **NEWLY ADDED** |
-| Games | `@ApiTags('Games')` | `/games` | ✅ **NEWLY ADDED** |
-| Bot | `@ApiTags('Bot')` | `/bot` | ✅ **NEWLY ADDED** |
-| Threads | `@ApiTags('Threads')` | `/threads` | ✅ **NEWLY ADDED** |
-| Recipe Categories | `@ApiTags('Recipe Categories')` | `/recipe-categories` | ✅ **NEWLY ADDED** |
-| Workout Plans | `@ApiTags('Workout Plans')` | `/workout-plans` | ✅ **NEWLY ADDED** |
-| Uploads | `@ApiTags('Uploads')` | `/uploads` | ✅ **NEWLY ADDED** |
-| Shopping List | `@ApiTags('Shopping List')` | `/shopping-list` | ✅ **NEWLY ADDED** |
-| Favorites | `@ApiTags('Favorites')` | `/recipes/:id/favorite` | ✅ **NEWLY ADDED** |
+## Pending documentation work
 
-## What Was Added
-
-### For Each Controller:
-1. ✅ **@ApiTags** decorator for Swagger grouping
-2. ✅ **@ApiBearerAuth** decorator for protected endpoints (where needed)
-3. ✅ Import from `@nestjs/swagger` package
-
-### Controllers with Authorization:
-All protected endpoints are marked with `@ApiBearerAuth()`:
-- Goals (`@ApiBearerAuth()`)
-- Messages (`@ApiBearerAuth()`)
-- Bot (`@ApiBearerAuth()`)
-- Threads (`@ApiBearerAuth()`)
-- Workout Plans (`@ApiBearerAuth()`)
-- Shopping List (`@ApiBearerAuth()`)
-- Favorites (`@ApiBearerAuth()`)
-
-### Files Modified:
-```
-✅ employee.controller.ts
-✅ goals.controller.ts
-✅ messages.controller.ts
-✅ meals.controller.ts
-✅ comments.controller.ts
-✅ ratings.controller.ts
-✅ games.controller.ts
-✅ bot.controller.ts
-✅ threads.controller.ts
-✅ recipe-categories.controller.ts
-✅ workout-plans.controller.ts
-✅ uploads.controller.ts
-✅ shopping-list.controller.ts
-✅ favorites.controller.ts
-```
-
-## How to Access in Swagger
-
-After starting your application:
-
-```bash
-npm start
-# or
-nx serve score-api
-```
-
-Navigate to: **http://localhost:3000/docs**
-
-You should now see all 14 modules listed in the Swagger UI with:
-- ✅ Employee module
-- ✅ Goals module
-- ✅ Messages module
-- ✅ Meals module
-- ✅ Comments & Ratings sections
-- ✅ Games module
-- ✅ Bot module
-- ✅ Threads module
-- ✅ Recipe Categories module
-- ✅ Workout Plans module
-- ✅ Uploads module
-- ✅ Shopping List module
-- ✅ Favorites module
-- Plus all previously documented modules
-
-## Next Steps to Complete Documentation
-
-While all controllers now appear in Swagger, you can optionally add more detailed documentation to individual endpoints:
-
-1. **@ApiOperation** - Add descriptions to each endpoint
-2. **@ApiResponse** - Document response status codes and examples
-3. **@ApiParam** - Document path parameters
-4. **@ApiQuery** - Document query parameters
-5. **@ApiBody** - Document request body with examples
-
-See the existing documented modules (Authentication, Products, Cart, Orders) for examples of comprehensive endpoint documentation.
-
-## Verification Checklist
-
-- [x] All controllers have @ApiTags
-- [x] All protected controllers have @ApiBearerAuth
-- [x] All imports from @nestjs/swagger added
-- [x] No TypeScript errors
-- [x] Swagger UI shows all modules
-
-**Status: 100% Complete** ✅
+- Add `@ApiOperation` and response schemas for employee, bot, threads/messages,
+  workout plans, shopping list, meals, recipe categories, comments, ratings,
+  favorites, uploads and games.
+- Add `@ApiBearerAuth()` to the protected comment/rating methods; mark public
+  methods separately rather than marking whole controllers protected.
+- Add a global bearer security scheme via `DocumentBuilder.addBearerAuth()`.
+  Existing `@ApiBearerAuth()` references need that scheme to expose an Authorize button.
+- Add multipart schemas for the `file` (recipe) and `image` (meal) fields.
+- Add explicit SSE documentation for games and request schemas for employee
+  operations (`Partial<Employee>` currently does not describe fields in Swagger).
+- Review manually supplied example responses that differ from runtime, such as
+  auth `/me`, cart/order messages and e-commerce totals.
