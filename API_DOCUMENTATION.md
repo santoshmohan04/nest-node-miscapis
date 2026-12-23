@@ -2896,7 +2896,7 @@ JWT_EXPIRATION=24h
 
 # Server Configuration
 PORT=3000
-CORS_ORIGINS=http://localhost:3000,http://localhost:4200
+CORS_ORIGINS=http://localhost:3000,http://localhost:4200,http://localhost,http://localhost:8100,https://your-frontend.com
 
 # MAX_FILE_SIZE and UPLOAD_PATH are currently not read by the upload utility.
 # The implemented limit is fixed at 5 MB; paths are ./uploads/recipes and ./uploads/images.
@@ -2909,8 +2909,17 @@ CORS_ORIGINS=http://localhost:3000,http://localhost:4200
 - The `recipes` database is used for recipes, favorites, ratings, comments, shopping lists, and recipe categories.
 - The `meals` database is used for the meal catalog.
 - Uploaded files are stored locally in `./uploads/` and served as static assets.
-- CORS defaults to `http://localhost:3000` and `http://localhost:4200`; use
-  `CORS_ORIGINS` to configure additional frontend origins.
+- CORS always allows `https://localhost` for Android Capacitor WebViews, even
+  when `CORS_ORIGINS` is set. The remaining defaults are `http://localhost:3000`,
+  `http://localhost:4200`, `http://localhost` and `http://localhost:8100`.
+  Set `CORS_ORIGINS` to a comma-separated list to replace those remaining
+  defaults with your web/Ionic and production frontend origins; whitespace
+  around entries is ignored. An unset or empty value uses the defaults.
+- Origins must match exactly, including scheme and port: `https://localhost`
+  is distinct from `http://localhost` and `https://localhost:8100`. When
+  deploying, restart the backend to load the new code or environment, and
+  check that the login preflight returns `Access-Control-Allow-Origin` for
+  the origin sent by the client.
 - Keep `.env` local: do not commit real database credentials, JWT secrets or
   password-reset values; rotate exposed values.
 
@@ -2927,11 +2936,11 @@ CORS_ORIGINS=http://localhost:3000,http://localhost:4200
    ```
 
 2. **CORS Configuration:**
-   - CORS currently allows configured origins (localhost defaults); set the
-     production frontend origins explicitly via `CORS_ORIGINS`.
+   - Set production frontend origins explicitly via `CORS_ORIGINS` and keep
+     the Android Capacitor origin `https://localhost` in mind; it is always allowed.
    ```typescript
    app.enableCors({
-     origin: ['http://localhost:4200', 'https://your-frontend.com'],
+     origin: ['https://localhost', 'http://localhost:4200', 'https://your-frontend.com'],
      credentials: true,
    });
    ```
