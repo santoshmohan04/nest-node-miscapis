@@ -99,8 +99,10 @@ goals/notes/folders result is `[]` with `200`.
 - `404`: verify ID and ownership for protected resources.
 - Uploads are public, max 5 MB, types JPEG/JPG/PNG/GIF/WebP; recipe field
   `file`, meal field `image`. The response is `{ "url": "/uploads/..." }`.
-- CORS defaults allow `http://localhost:3000` and `http://localhost:4200`;
-  `CORS_ORIGINS` can override it.
+- CORS always allows the Android Capacitor origin `https://localhost`. If
+  `CORS_ORIGINS` is unset or empty, it also allows `http://localhost:3000`,
+  `http://localhost:4200`, `http://localhost` and `http://localhost:8100`.
+  Set `CORS_ORIGINS` to replace those remaining defaults with frontend origins.
 
 See [SWAGGER_DOCUMENTATION_GUIDE.md](SWAGGER_DOCUMENTATION_GUIDE.md) and
 [SWAGGER_MODULES_STATUS.md](SWAGGER_MODULES_STATUS.md) for remaining Swagger work.

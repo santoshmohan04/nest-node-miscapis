@@ -11,6 +11,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'path';
 import * as fs from 'fs';
 import { ConfigService } from '@nestjs/config';
+import { getCorsOptions } from './app/cors.config';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -51,17 +52,7 @@ async function bootstrap() {
     }
     res.sendFile(htmlPath);
   });
-  const allowedOrigins = (
-    configService.get<string>('CORS_ORIGINS') || 'http://localhost:3000,http://localhost:4200'
-  )
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
-
-  app.enableCors({
-    origin: allowedOrigins,
-    credentials: true,
-  });
+  app.enableCors(getCorsOptions(configService.get<string>('CORS_ORIGINS')));
   const globalPrefix = 'api';
   app.setGlobalPrefix(globalPrefix);
   const port = Number(configService.get<string>('PORT') || 3000);

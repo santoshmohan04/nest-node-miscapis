@@ -26,6 +26,13 @@ npm ci
 
 Keep `.env` local and never commit real credentials.
 
+`CORS_ORIGINS` is an optional comma-separated allowlist of additional frontend
+origins. The Android Capacitor origin `https://localhost` is always allowed.
+If unset or empty, the remaining defaults are `http://localhost:3000`,
+`http://localhost:4200`, `http://localhost` and `http://localhost:8100`.
+When setting a production allowlist, include any web/Ionic origins that need
+access; do not use a wildcard with credentialed CORS.
+
 ## Run
 
 ```bash
